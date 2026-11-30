@@ -1,0 +1,71 @@
+{{- if .Values.controlplanePostgres.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "controlplane.fullname" . }}-postgres-migration-config
+  {{- with .Values.controlplanePostgres.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  labels:
+    {{- include "controlplane.labels" . | nindent 4 }}
+    app.kubernetes.io/component: postgres-migration
+data:
+  config.toml: |
+    [database_migrate.database]
+    host = "{{ include "controlplane.fullname" . }}-postgres-cluster-rw"
+    port = "{{ .Values.controlplanePostgres.connection.port }}"
+    dbname = "{{ .Values.controlplanePostgres.connection.database }}"
+    sslmode = "{{ .Values.controlplanePostgres.connection.sslMode }}"
+
+    [database_migrate.migration]
+    user = "{{ .Values.controlplanePostgres.users.migration.name }}"
+    password = "{{ .Values.controlplanePostgres.users.migration.password }}"
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "controlplane.fullname" . }}-postgres-migration
+  labels:
+    {{- include "controlplane.labels" . | nindent 4 }}
+    app.kubernetes.io/component: postgres-migration
+  {{- with .Values.controlplanePostgres.migration.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  backoffLimit: {{ .Values.controlplanePostgres.migration.backoffLimit }}
+  activeDeadlineSeconds: {{ .Values.controlplanePostgres.migration.activeDeadlineSeconds }}
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        {{- include "controlplane.labels" . | nindent 8 }}
+        app.kubernetes.io/component: postgres-migration
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      {{- with .Values.remoteControl.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: postgres-migration
+          image: "{{ .Values.controlplanePostgres.migration.image.repository }}:{{ .Values.controlplanePostgres.migration.image.tag | default .Values.remoteControl.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.remoteControl.image.pullPolicy }}
+          args:
+            - -config-path
+            - /etc/edged/
+            - -direction
+            - up
+          volumeMounts:
+            - name: postgres-migration-config
+              mountPath: /etc/edged/
+              readOnly: true
+          resources:
+            {{- toYaml .Values.controlplanePostgres.migration.resources | nindent 12 }}
+      volumes:
+        - name: postgres-migration-config
+          configMap:
+            name: {{ include "controlplane.fullname" . }}-postgres-migration-config
+{{- end }}

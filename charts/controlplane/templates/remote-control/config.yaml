@@ -48,6 +48,37 @@ data:
     sslrootcert = {{ .Values.remoteControl.config.session_status_repository.sslrootcert | toJson }}
     search_path = "{{ .Values.remoteControl.config.session_status_repository.search_path }}"
 
+    {{- if .Values.controlplanePostgres.enabled }}
+    [session_control.database]
+    host = "{{ include "controlplane.fullname" . }}-postgres-cluster-rw"
+    port = "{{ .Values.controlplanePostgres.connection.port }}"
+    dbname = "{{ .Values.controlplanePostgres.connection.database }}"
+    sslmode = "{{ .Values.controlplanePostgres.connection.sslMode }}"
+    sslrootcert = ""
+
+    [session_control.session_usage_store]
+    interval_store = "{{ .Values.remoteControl.config.session_usage_store.intervalStore }}"
+    solvimon_enabled = {{ .Values.remoteControl.config.session_usage_store.solvimonEnabled }}
+    solvimon_ingest_from = "{{ .Values.remoteControl.config.session_usage_store.solvimonIngestFrom }}"
+    user = "{{ .Values.controlplanePostgres.users.runtime.name }}"
+    password = "{{ .Values.controlplanePostgres.users.runtime.password }}"
+    {{- else }}
+    [session_control.database]
+    host = "{{ .Values.remoteControl.config.session_usage_store.host }}"
+    port = "{{ .Values.remoteControl.config.session_usage_store.port }}"
+    dbname = "{{ .Values.remoteControl.config.session_usage_store.dbname }}"
+    sslmode = "{{ .Values.remoteControl.config.session_usage_store.sslmode }}"
+    sslrootcert = {{ .Values.remoteControl.config.session_usage_store.sslrootcert | toJson }}
+    search_path = "{{ .Values.remoteControl.config.session_usage_store.search_path }}"
+
+    [session_control.session_usage_store]
+    interval_store = "{{ .Values.remoteControl.config.session_usage_store.intervalStore }}"
+    solvimon_enabled = {{ .Values.remoteControl.config.session_usage_store.solvimonEnabled }}
+    solvimon_ingest_from = "{{ .Values.remoteControl.config.session_usage_store.solvimonIngestFrom }}"
+    user = "{{ .Values.remoteControl.config.session_usage_store.user }}"
+    password = "{{ .Values.remoteControl.config.session_usage_store.password }}"
+    {{- end }}
+
     [session_control.authz_service]
     address = "http://{{ include "controlplane.authZServiceName" . }}:{{ .Values.authZ.service.port }}"
 
