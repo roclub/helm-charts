@@ -1,0 +1,104 @@
+{{- if .Values.controlplanePostgres.enabled }}
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: {{ include "controlplane.fullname" . }}-postgres-cluster
+  {{- with .Values.controlplanePostgres.cluster.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  labels:
+    {{- include "controlplane.labels" . | nindent 4 }}
+spec:
+  instances: {{ .Values.controlplanePostgres.cluster.instances }}
+  description: {{ printf "%s PostgreSQL cluster" (include "controlplane.fullname" .) | quote }}
+  imageName: {{ .Values.controlplanePostgres.cluster.imageName | quote }}
+  primaryUpdateStrategy: unsupervised
+  enableSuperuserAccess: true
+  superuserSecret:
+    name: {{ include "controlplane.fullname" . }}-pg-superuser
+
+  bootstrap:
+    {{- if .Values.controlplanePostgres.recovery.enabled }}
+    recovery:
+      source: {{ include "controlplane.fullname" . }}-backup-source
+      {{- with .Values.controlplanePostgres.recovery.recoveryTarget }}
+      recoveryTarget:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    {{- else }}
+    initdb:
+      database: {{ .Values.controlplanePostgres.connection.database }}
+      owner: {{ .Values.controlplanePostgres.users.migration.name }}
+      secret:
+        name: {{ include "controlplane.fullname" . }}-pg-migration
+      # Managed roles are reconciled only after bootstrap, so create the runtime
+      # role here and let managed.roles configure its login and password later.
+      # Default privileges cover the tables the migration role creates in public.
+      postInitApplicationSQL:
+        - {{ printf "CREATE ROLE \"%s\" NOLOGIN" .Values.controlplanePostgres.users.runtime.name | quote }}
+        - {{ printf "GRANT CONNECT ON DATABASE \"%s\" TO \"%s\"" .Values.controlplanePostgres.connection.database .Values.controlplanePostgres.users.runtime.name | quote }}
+        - {{ printf "GRANT USAGE ON SCHEMA public TO \"%s\"" .Values.controlplanePostgres.users.runtime.name | quote }}
+        - {{ printf "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO \"%s\"" .Values.controlplanePostgres.users.runtime.name | quote }}
+        - {{ printf "GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO \"%s\"" .Values.controlplanePostgres.users.runtime.name | quote }}
+        - {{ printf "ALTER DEFAULT PRIVILEGES FOR ROLE \"%s\" IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO \"%s\"" .Values.controlplanePostgres.users.migration.name .Values.controlplanePostgres.users.runtime.name | quote }}
+        - {{ printf "ALTER DEFAULT PRIVILEGES FOR ROLE \"%s\" IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO \"%s\"" .Values.controlplanePostgres.users.migration.name .Values.controlplanePostgres.users.runtime.name | quote }}
+    {{- end }}
+
+  {{- if .Values.controlplanePostgres.recovery.enabled }}
+  externalClusters:
+    - name: {{ include "controlplane.fullname" . }}-backup-source
+      plugin:
+        name: barman-cloud.cloudnative-pg.io
+        parameters:
+          barmanObjectName: {{ include "controlplane.fullname" . }}-postgres-recovery-source
+          serverName: {{ default (printf "%s-postgres-cluster" (include "controlplane.fullname" .)) .Values.controlplanePostgres.recovery.serverName | quote }}
+  {{- end }}
+
+  managed:
+    roles:
+      - name: {{ .Values.controlplanePostgres.users.migration.name }}
+        ensure: present
+        comment: {{ printf "Migration user and owner of the %s database" .Values.controlplanePostgres.connection.database | quote }}
+        login: true
+        superuser: false
+        createdb: false
+        createrole: false
+        replication: false
+        bypassrls: false
+        passwordSecret:
+          name: {{ include "controlplane.fullname" . }}-pg-migration
+      - name: {{ .Values.controlplanePostgres.users.runtime.name }}
+        ensure: present
+        comment: Runtime user
+        login: true
+        superuser: false
+        createdb: false
+        createrole: false
+        replication: false
+        bypassrls: false
+        passwordSecret:
+          name: {{ include "controlplane.fullname" . }}-pg-runtime
+
+  storage:
+    storageClass: {{ .Values.controlplanePostgres.cluster.storage.className }}
+    size: {{ .Values.controlplanePostgres.cluster.storage.size }}
+
+  certificates:
+    serverTLSSecret: {{ include "controlplane.fullname" . }}-postgres-cert
+    serverCASecret: {{ include "controlplane.fullname" . }}-postgres-cert
+
+  resources:
+    {{- toYaml .Values.controlplanePostgres.cluster.resources | nindent 4 }}
+
+  {{- if .Values.controlplanePostgres.backup.enabled }}
+  plugins:
+    - name: barman-cloud.cloudnative-pg.io
+      isWALArchiver: true
+      parameters:
+        barmanObjectName: {{ include "controlplane.fullname" . }}-aws-s3-postgres-backup
+        {{- with .Values.controlplanePostgres.backup.serverName }}
+        serverName: {{ . | quote }}
+        {{- end }}
+  {{- end }}
+{{- end }}
