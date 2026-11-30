@@ -2,8 +2,8 @@ apiVersion: v2
 name: controlplane
 description: Deploys all microservices associated with managing and controlling the roclub connectors
 type: application
-version: 2.60.18
-appVersion: "fix-redis-sentinel-failover-616-20261125110740-748b22e"
+version: 2.60.19
+appVersion: "chore-mqtt-inactivity-repro-10m-20261130070452-64437aa"
 dependencies:
   - name: influxdb2
     version: 2.1.2
