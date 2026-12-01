@@ -43,6 +43,16 @@ service:
   # Sets server.port and the container port; do not set config.server.
   httpPort: 8080
 
+domainNames: []
+
+# Enable only after the Gateway accepts the namespace and serves these hostnames.
+# Booking-tool handles browser login itself; do not attach the API JWT policy.
+gatewayApi:
+  enabled: false
+  gatewayName: ""
+  gatewayNamespace: ""
+  annotations: {}
+
 # Inline application config.yaml, rendered into a ConfigMap and mounted at /srv/config.yaml.
 # TLS terminates outside the Pod; empty defaults are not runnable.
 # annotations is a chart setting, excluded from the application file.

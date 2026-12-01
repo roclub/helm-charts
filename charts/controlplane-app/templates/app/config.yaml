@@ -39,8 +39,23 @@ data:
 {{- end }}{{- else }} {}{{- end }}
       controlPlane:
         address: {{ .Values.config.controlPlane.address | quote }}
+        sessionControlAddress: {{ .Values.config.controlPlane.sessionControlAddress | quote }}
       controlPlaneAuthz:
         address: {{ .Values.config.controlPlaneAuthz.address | quote }}
+      solvimon:
+        baseURL: {{ .Values.config.solvimon.baseURL | quote }}
+        apiSecret: {{ .Values.config.solvimon.apiSecret | quote }}
+        webhookSecret: {{ .Values.config.solvimon.webhookSecret | quote }}
+      slack:
+        onboardingWebhookURL: {{ .Values.config.slack.onboardingWebhookURL | quote }}
+        subscriptionsAlertsWebhookURL: {{ .Values.config.slack.subscriptionsAlertsWebhookURL | quote }}
+    serviceAccountPermissionAllowList:{{- if .Values.config.serviceAccountPermissionAllowList }}
+{{- range $serviceAccountID, $permissionIDs := .Values.config.serviceAccountPermissionAllowList }}
+      {{ $serviceAccountID | quote }}:
+{{- range $permissionIDs }}
+        - {{ . | quote }}
+{{- end }}
+{{- end }}{{- else }} {}{{- end }}
 ---
 apiVersion: v1
 kind: ConfigMap

@@ -61,6 +61,32 @@
         }
       }
     },
+    "domainNames": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "gatewayApi": {
+      "type": "object",
+      "required": ["enabled", "gatewayName", "gatewayNamespace", "annotations"],
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "gatewayName": { "type": "string" },
+        "gatewayNamespace": { "type": "string" },
+        "annotations": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        }
+      },
+      "if": { "properties": { "enabled": { "const": true } } },
+      "then": {
+        "properties": {
+          "gatewayName": { "minLength": 1 },
+          "gatewayNamespace": { "minLength": 1 }
+        }
+      }
+    },
     "config": {
       "type": "object",
       "properties": {
@@ -177,6 +203,19 @@
         }
       }
     }
+  },
+  "if": {
+    "required": ["gatewayApi"],
+    "properties": {
+      "gatewayApi": {
+        "required": ["enabled"],
+        "properties": { "enabled": { "const": true } }
+      }
+    }
+  },
+  "then": {
+    "required": ["domainNames"],
+    "properties": { "domainNames": { "minItems": 1 } }
   },
   "definitions": {
     "postgresIdentifier": {
