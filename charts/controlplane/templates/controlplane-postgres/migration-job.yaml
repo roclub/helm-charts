@@ -1,6 +1,6 @@
 {{- if .Values.controlplanePostgres.enabled }}
 apiVersion: v1
-kind: ConfigMap
+kind: Secret
 metadata:
   name: {{ include "controlplane.fullname" . }}-postgres-migration-config
   {{- with .Values.controlplanePostgres.annotations }}
@@ -10,17 +10,11 @@ metadata:
   labels:
     {{- include "controlplane.labels" . | nindent 4 }}
     app.kubernetes.io/component: postgres-migration
-data:
+type: Opaque
+stringData:
   config.toml: |
     [database_migrate.database]
-    host = "{{ include "controlplane.fullname" . }}-postgres-cluster-rw"
-    port = "{{ .Values.controlplanePostgres.connection.port }}"
-    dbname = "{{ .Values.controlplanePostgres.connection.database }}"
-    sslmode = "{{ .Values.controlplanePostgres.connection.sslMode }}"
-
-    [database_migrate.migration]
-    user = "{{ .Values.controlplanePostgres.users.migration.name }}"
-    password = "{{ .Values.controlplanePostgres.users.migration.password }}"
+    url = "postgres://{{ .Values.controlplanePostgres.users.migration.name }}:{{ .Values.controlplanePostgres.users.migration.password }}@{{ include "controlplane.fullname" . }}-postgres-cluster-rw:{{ .Values.controlplanePostgres.connection.port }}/{{ .Values.controlplanePostgres.connection.database }}?sslmode={{ .Values.controlplanePostgres.connection.sslMode }}"
 ---
 apiVersion: batch/v1
 kind: Job
@@ -54,9 +48,10 @@ spec:
           image: "{{ .Values.controlplanePostgres.migration.image.repository }}:{{ .Values.controlplanePostgres.migration.image.tag | default .Values.remoteControl.image.tag | default .Chart.AppVersion }}"
           imagePullPolicy: {{ .Values.remoteControl.image.pullPolicy }}
           args:
-            - -config-path
+            - migrate-database
+            - --config-path
             - /etc/edged/
-            - -direction
+            - --direction
             - up
           volumeMounts:
             - name: postgres-migration-config
@@ -66,6 +61,6 @@ spec:
             {{- toYaml .Values.controlplanePostgres.migration.resources | nindent 12 }}
       volumes:
         - name: postgres-migration-config
-          configMap:
-            name: {{ include "controlplane.fullname" . }}-postgres-migration-config
+          secret:
+            secretName: {{ include "controlplane.fullname" . }}-postgres-migration-config
 {{- end }}
