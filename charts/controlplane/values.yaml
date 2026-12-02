@@ -594,7 +594,7 @@ controlplanePostgres:
   # migration configures the schema Job. It runs as the migration role.
   migration:
     image:
-      repository: "ghcr.io/roclub/controlplane-database-migrate"
+      repository: "ghcr.io/roclub/controlplane-session-control"
       # tag defaults to remoteControl.image.tag, then Chart.AppVersion.
       tag: ""
     # Argo CD Sync hook: runs after the cluster (-5) and before the rest of the release (wave 0).
