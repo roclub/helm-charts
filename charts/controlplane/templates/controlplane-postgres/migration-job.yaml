@@ -1,0 +1,60 @@
+{{- if .Values.controlplanePostgres.enabled }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ include "controlplane.fullname" . }}-postgres-migration-url
+  {{- with .Values.controlplanePostgres.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  labels:
+    {{- include "controlplane.labels" . | nindent 4 }}
+    app.kubernetes.io/component: postgres-migration
+type: Opaque
+stringData:
+  database-url: "postgres://{{ .Values.controlplanePostgres.users.migration.name }}:{{ .Values.controlplanePostgres.users.migration.password }}@{{ include "controlplane.fullname" . }}-postgres-cluster-rw:{{ .Values.controlplanePostgres.connection.port }}/{{ .Values.controlplanePostgres.connection.database }}?sslmode={{ .Values.controlplanePostgres.connection.sslMode }}"
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "controlplane.fullname" . }}-postgres-migration
+  labels:
+    {{- include "controlplane.labels" . | nindent 4 }}
+    app.kubernetes.io/component: postgres-migration
+  {{- with .Values.controlplanePostgres.migration.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  backoffLimit: {{ .Values.controlplanePostgres.migration.backoffLimit }}
+  activeDeadlineSeconds: {{ .Values.controlplanePostgres.migration.activeDeadlineSeconds }}
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        {{- include "controlplane.labels" . | nindent 8 }}
+        app.kubernetes.io/component: postgres-migration
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      {{- with .Values.remoteControl.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: postgres-migration
+          image: "{{ .Values.controlplanePostgres.migration.image.repository }}:{{ .Values.controlplanePostgres.migration.image.tag | default .Values.remoteControl.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.remoteControl.image.pullPolicy }}
+          args:
+            - migrate-database
+            - --direction
+            - up
+          env:
+            - name: SESSION_USAGE_POSTGRES_MIGRATION_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "controlplane.fullname" . }}-postgres-migration-url
+                  key: database-url
+          resources:
+            {{- toYaml .Values.controlplanePostgres.migration.resources | nindent 12 }}
+{{- end }}
