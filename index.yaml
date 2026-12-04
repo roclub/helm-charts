@@ -2,6 +2,20 @@ apiVersion: v1
 entries:
   app:
   - apiVersion: v2
+    appVersion: 0.24.0
+    created: "2026-12-04T11:37:53.392151056Z"
+    dependencies:
+    - name: redis
+      repository: https://charts.bitnami.com/bitnami
+      version: 23.1.1
+    description: Deploys the roclub main application to Kubernetes
+    digest: 2fdfbb536e8bb0e6104971940e8ada4432d4833396f1fa1cb8a0458f5c386bac
+    name: app
+    type: application
+    urls:
+    - https://github.com/roclub/helm-charts/releases/download/app-0.24.1/app-0.24.1.tgz
+    version: 0.24.1
+  - apiVersion: v2
     appVersion: 0.24.0-rc.1
     created: "2026-12-03T09:06:37.788603909Z"
     dependencies:
@@ -9374,4 +9388,4 @@ entries:
     urls:
     - https://github.com/roclub/helm-charts/releases/download/roclub-websocket-0.1.0/roclub-websocket-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-03T09:06:37.789329624Z"
+generated: "2026-12-04T11:37:53.395590471Z"
