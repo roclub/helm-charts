@@ -110,6 +110,12 @@ config:
     introspectionApplicationKeys: {}
     # config.zitadel.instanceURL is the Zitadel instance base URL.
     instanceURL: ""
+  # Delegation uses a dedicated Zitadel exchange client.
+  delegation:
+    # config.delegation.applicationKey is the Zitadel OIDC client application credential.
+    applicationKey: ""
+    # config.delegation.requiredAudiences lists the required project audiences for the delegation client.
+    requiredAudiences: []
   controlPlane:
     # config.controlPlane.address is the control plane connector-control gRPC service address.
     address: ""

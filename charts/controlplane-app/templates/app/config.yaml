@@ -37,6 +37,12 @@ data:
 {{- range $key, $value := .Values.config.zitadel.introspectionApplicationKeys }}
           {{ $key | quote }}: {{ $value | quote }}
 {{- end }}{{- else }} {}{{- end }}
+      delegation:
+        applicationKey: {{ .Values.config.delegation.applicationKey | quote }}
+        requiredAudiences:{{- if .Values.config.delegation.requiredAudiences }}
+{{- range .Values.config.delegation.requiredAudiences }}
+          - {{ . | quote }}
+{{- end }}{{- else }} []{{- end }}
       controlPlane:
         address: {{ .Values.config.controlPlane.address | quote }}
         sessionControlAddress: {{ .Values.config.controlPlane.sessionControlAddress | quote }}
