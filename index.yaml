@@ -2,6 +2,20 @@ apiVersion: v1
 entries:
   app:
   - apiVersion: v2
+    appVersion: 0.25.0-rc.1
+    created: "2026-12-08T15:17:33.075791675Z"
+    dependencies:
+    - name: redis
+      repository: https://charts.bitnami.com/bitnami
+      version: 23.1.1
+    description: Deploys the roclub main application to Kubernetes
+    digest: 9580f70a79cbfcf21704e90c7992d90e9983fc05542d567604ffe7c55ebc476a
+    name: app
+    type: application
+    urls:
+    - https://github.com/roclub/helm-charts/releases/download/app-0.24.2/app-0.24.2.tgz
+    version: 0.24.2
+  - apiVersion: v2
     appVersion: 0.24.0
     created: "2026-12-04T11:37:53.392151056Z"
     dependencies:
@@ -1369,6 +1383,16 @@ entries:
     - https://github.com/roclub/helm-charts/releases/download/bootstrap-0.1.0/bootstrap-0.1.0.tgz
     version: 0.1.0
   conference:
+  - apiVersion: v2
+    appVersion: 0.29.0-rc.1
+    created: "2026-12-08T15:17:33.396892817Z"
+    description: Deploys the roclub conference using livekit
+    digest: f7ccb34ed7c432b9b5b0736596bf70d158c10f3163433e52302e2cdfb3d94b6e
+    name: conference
+    type: application
+    urls:
+    - https://github.com/roclub/helm-charts/releases/download/conference-0.28.16/conference-0.28.16.tgz
+    version: 0.28.16
   - apiVersion: v2
     appVersion: 0.28.15
     created: "2026-12-07T12:41:01.848991032Z"
@@ -9428,4 +9452,4 @@ entries:
     urls:
     - https://github.com/roclub/helm-charts/releases/download/roclub-websocket-0.1.0/roclub-websocket-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-08T13:10:36.898799378Z"
+generated: "2026-12-08T15:17:33.397752618Z"
