@@ -12,7 +12,7 @@ metadata:
     app.kubernetes.io/component: postgres-migration
 type: Opaque
 stringData:
-  database-url: "postgres://{{ .Values.controlplanePostgres.users.migration.name }}:{{ .Values.controlplanePostgres.users.migration.password }}@{{ include "controlplane.fullname" . }}-postgres-cluster-rw:{{ .Values.controlplanePostgres.connection.port }}/{{ .Values.controlplanePostgres.connection.database }}?sslmode={{ .Values.controlplanePostgres.connection.sslMode }}"
+  database-url: "postgres://{{ .Values.controlplanePostgres.users.migration.name | urlquery | replace "+" "%20" }}:{{ .Values.controlplanePostgres.users.migration.password | urlquery | replace "+" "%20" }}@{{ include "controlplane.fullname" . }}-postgres-cluster-rw:{{ .Values.controlplanePostgres.connection.port }}/{{ .Values.controlplanePostgres.connection.database }}?sslmode={{ .Values.controlplanePostgres.connection.sslMode }}"
 ---
 apiVersion: batch/v1
 kind: Job
