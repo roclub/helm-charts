@@ -130,7 +130,6 @@ remoteControl:
       user: ""
       password: ""
       sslmode: "verify-full"
-      sslrootcert: ""
       search_path: ""
 
 

@@ -1,4 +1,16 @@
 {{- $influxName := include "controlplane.fullname" . -}}
+{{- $dbURL := "" }}
+{{- if .Values.controlplanePostgres.enabled }}
+{{- $user := .Values.controlplanePostgres.users.runtime }}
+{{- $conn := .Values.controlplanePostgres.connection }}
+{{- $dbURL = printf "postgres://%s:%s@%s-postgres-cluster-rw:%v/%s?sslmode=%s" ($user.name | urlquery | replace "+" "%20") ($user.password | urlquery | replace "+" "%20") $influxName $conn.port $conn.database $conn.sslMode }}
+{{- else if .Values.remoteControl.config.session_usage_store.host }}
+{{- $store := .Values.remoteControl.config.session_usage_store }}
+{{- $dbURL = printf "postgres://%s:%s@%s:%v/%s?sslmode=%s" ($store.user | urlquery | replace "+" "%20") ($store.password | urlquery | replace "+" "%20") $store.host $store.port $store.dbname $store.sslmode }}
+{{- if $store.search_path }}
+{{- $dbURL = printf "%s&search_path=%s" $dbURL ($store.search_path | urlquery) }}
+{{- end }}
+{{- end }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -48,36 +60,13 @@ data:
     sslrootcert = {{ .Values.remoteControl.config.session_status_repository.sslrootcert | toJson }}
     search_path = "{{ .Values.remoteControl.config.session_status_repository.search_path }}"
 
-    {{- if .Values.controlplanePostgres.enabled }}
     [session_control.database]
-    host = "{{ include "controlplane.fullname" . }}-postgres-cluster-rw"
-    port = "{{ .Values.controlplanePostgres.connection.port }}"
-    dbname = "{{ .Values.controlplanePostgres.connection.database }}"
-    sslmode = "{{ .Values.controlplanePostgres.connection.sslMode }}"
-    sslrootcert = ""
+    url = "{{ $dbURL }}"
 
     [session_control.session_usage_store]
     interval_store = "{{ .Values.remoteControl.config.session_usage_store.intervalStore }}"
     solvimon_enabled = {{ .Values.remoteControl.config.session_usage_store.solvimonEnabled }}
     solvimon_ingest_from = "{{ .Values.remoteControl.config.session_usage_store.solvimonIngestFrom }}"
-    user = "{{ .Values.controlplanePostgres.users.runtime.name }}"
-    password = "{{ .Values.controlplanePostgres.users.runtime.password }}"
-    {{- else }}
-    [session_control.database]
-    host = "{{ .Values.remoteControl.config.session_usage_store.host }}"
-    port = "{{ .Values.remoteControl.config.session_usage_store.port }}"
-    dbname = "{{ .Values.remoteControl.config.session_usage_store.dbname }}"
-    sslmode = "{{ .Values.remoteControl.config.session_usage_store.sslmode }}"
-    sslrootcert = {{ .Values.remoteControl.config.session_usage_store.sslrootcert | toJson }}
-    search_path = "{{ .Values.remoteControl.config.session_usage_store.search_path }}"
-
-    [session_control.session_usage_store]
-    interval_store = "{{ .Values.remoteControl.config.session_usage_store.intervalStore }}"
-    solvimon_enabled = {{ .Values.remoteControl.config.session_usage_store.solvimonEnabled }}
-    solvimon_ingest_from = "{{ .Values.remoteControl.config.session_usage_store.solvimonIngestFrom }}"
-    user = "{{ .Values.remoteControl.config.session_usage_store.user }}"
-    password = "{{ .Values.remoteControl.config.session_usage_store.password }}"
-    {{- end }}
 
     [session_control.authz_service]
     address = "http://{{ include "controlplane.authZServiceName" . }}:{{ .Values.authZ.service.port }}"
