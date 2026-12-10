@@ -1384,6 +1384,16 @@ entries:
     version: 0.1.0
   conference:
   - apiVersion: v2
+    appVersion: 0.28.17
+    created: "2026-12-10T05:45:54.240447042Z"
+    description: Deploys the roclub conference using livekit
+    digest: 7d0e7eaece50e5537bb5f67fdeebfa73a8307569f558d53f4ea1eafb9211abe3
+    name: conference
+    type: application
+    urls:
+    - https://github.com/roclub/helm-charts/releases/download/conference-0.28.17/conference-0.28.17.tgz
+    version: 0.28.17
+  - apiVersion: v2
     appVersion: 0.29.0-rc.1
     created: "2026-12-08T15:17:33.396892817Z"
     description: Deploys the roclub conference using livekit
@@ -9482,4 +9492,4 @@ entries:
     urls:
     - https://github.com/roclub/helm-charts/releases/download/roclub-websocket-0.1.0/roclub-websocket-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-09T12:15:13.636910262Z"
+generated: "2026-12-10T05:45:54.241600424Z"
