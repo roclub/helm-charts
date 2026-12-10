@@ -25,3 +25,24 @@ spec:
       ports:
         - protocol: TCP
           port: http
+{{- $podMonitors := default dict .Values.podMonitors }}
+{{- if $podMonitors.enabled }}
+{{- $metrics := default dict .Values.networkPolicy.metrics }}
+{{- $metricsNamespace := default "" $metrics.allowedNamespace | trim }}
+{{- if eq $metricsNamespace "" }}
+{{- fail "networkPolicy.metrics.allowedNamespace must not be empty when podMonitors.enabled is true" }}
+{{- end }}
+{{- if or (not (kindIs "slice" $metrics.allowedPodSelector)) (empty $metrics.allowedPodSelector) }}
+{{- fail "networkPolicy.metrics.allowedPodSelector must be a non-empty list of label selector expressions when podMonitors.enabled is true" }}
+{{- end }}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $metricsNamespace | quote }}
+          podSelector:
+            matchExpressions:
+              {{- toYaml $metrics.allowedPodSelector | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: http
+{{- end }}
