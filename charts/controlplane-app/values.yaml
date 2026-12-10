@@ -145,6 +145,23 @@ service:
   # service.grpcPort exposes the gRPC API.
   grpcPort: 9090
 
+# podMonitors configures Prometheus scraping.
+podMonitors:
+  # Set false to disable the PodMonitor and its matching NetworkPolicy ingress rule.
+  enabled: true
+  # podMonitors.namespace is the namespace where the PodMonitor is created.
+  namespace: "monitoring"
+  # podMonitors.interval is the scrape interval.
+  interval: "30s"
+  # podMonitors.additionalLabels are added to PodMonitor metadata for Prometheus discovery.
+  additionalLabels:
+    prometheus.io/instance: "primary"
+  # podMonitors.relabelings configures target relabeling rules.
+  relabelings:
+    - action: replace
+      targetLabel: application
+      replacement: controlplane-app
+
 # domainNames lists hostnames accepted by the HTTPRoute.
 domainNames:
   - "controlplane.dev.roclub.io"
@@ -158,6 +175,18 @@ networkPolicy:
   # networkPolicy.allowedPodSelector selects Pods allowed to access the application.
   allowedPodSelector:
     app.kubernetes.io/name: "app"
+  # networkPolicy.metrics configures the Prometheus source allowed when podMonitors.enabled is true.
+  metrics:
+    # networkPolicy.metrics.allowedNamespace is the namespace containing Prometheus Pods.
+    allowedNamespace: "monitoring"
+    # Both expressions must match; override them to match Prometheus Pods in your cluster.
+    allowedPodSelector:
+      - key: app.kubernetes.io/name
+        operator: In
+        values: ["prometheus"]
+      - key: operator.prometheus.io/name
+        operator: In
+        values: ["prometheus"]
 
 # gatewayApi configures the Gateway API HTTPRoute.
 gatewayApi:
