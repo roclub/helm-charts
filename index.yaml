@@ -5427,6 +5427,16 @@ entries:
     version: 2.0.12
   controlplane-app:
   - apiVersion: v2
+    appVersion: v0.0.0-d09b749
+    created: "2026-12-11T12:24:56.033969063Z"
+    description: Deploys the Control Plane App microservice
+    digest: 4f9b597502061d339d2e81152a6b93c68771952f22b2ee386f1cf26f7cba632c
+    name: controlplane-app
+    type: application
+    urls:
+    - https://github.com/roclub/helm-charts/releases/download/controlplane-app-2.18.11/controlplane-app-2.18.11.tgz
+    version: 2.18.11
+  - apiVersion: v2
     appVersion: v0.0.0-cf8a3da
     created: "2026-12-09T12:15:13.636027613Z"
     description: Deploys the Control Plane App microservice
@@ -9492,4 +9502,4 @@ entries:
     urls:
     - https://github.com/roclub/helm-charts/releases/download/roclub-websocket-0.1.0/roclub-websocket-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-10T05:45:54.241600424Z"
+generated: "2026-12-11T12:24:56.034911158Z"
