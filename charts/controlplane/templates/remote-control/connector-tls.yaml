@@ -1,0 +1,75 @@
+{{- if .Values.remoteControl.config.connectorStream.enabled }}
+{{- $tls := .Values.remoteControl.config.connectorStream }}
+{{- if not $tls.publicHost }}
+{{- fail "remoteControl.config.connectorStream.publicHost is required when connectorStream is enabled (e.g. controlplane-stream.dev.roclub.io)" }}
+{{- end }}
+{{- if not $tls.tags }}
+{{- fail "remoteControl.config.connectorStream.tags is required when connectorStream is enabled (must match the ACL grant, e.g. tag:controlplane-dev)" }}
+{{- end }}
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: controlplane-connector-tls-letsencrypt
+spec:
+  acme:
+    server: {{ $tls.acmeServer | quote }}
+    email: {{ $tls.acmeEmail | quote }}
+    privateKeySecretRef:
+      name: controlplane-connector-tls-letsencrypt
+    solvers:
+      - dns01:
+          route53:
+            region: {{ $tls.route53.region | quote }}
+            hostedZoneID: {{ $tls.route53.hostedZoneID | quote }}
+---
+# Public Let's Encrypt leaf. Connectors verify it with the system trust store,
+# so no PEM is shipped to them. publicHost is a CNAME in Route53 to the MagicDNS name.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: controlplane-connector-tls
+spec:
+  secretName: controlplane-connector-tls
+  duration: 2160h # 90d
+  renewBefore: 360h # 15d
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  usages:
+    - server auth
+  dnsNames:
+    - {{ $tls.publicHost | quote }}
+  issuerRef:
+    name: controlplane-connector-tls-letsencrypt
+    kind: Issuer
+    group: cert-manager.io
+---
+apiVersion: tailscale.com/v1alpha1
+kind: ProxyGroup
+metadata:
+  name: {{ $tls.proxyGroup | quote }}
+spec:
+  type: ingress
+  replicas: {{ $tls.replicas }}
+  tags: {{ $tls.tags | toJson }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: controlplane-connector-tls
+  labels:
+    {{- include "controlplane.labels" . | nindent 4 }}
+  annotations:
+    tailscale.com/proxy-group: {{ $tls.proxyGroup | quote }}
+    tailscale.com/hostname: {{ $tls.hostname | quote }}
+spec:
+  type: LoadBalancer
+  loadBalancerClass: tailscale
+  ports:
+    - name: connector-tls
+      port: 8083
+      targetPort: 8083
+      protocol: TCP
+  selector:
+    {{- include "controlplane.selectorLabelsRemoteControl" . | nindent 4 }}
+{{- end }}

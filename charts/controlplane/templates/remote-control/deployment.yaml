@@ -72,6 +72,11 @@ spec:
           - name: controlplane-redis-client-tls
             mountPath: /etc/redis/tls
             readOnly: true
+          {{- if .Values.remoteControl.config.connectorStream.enabled }}
+          - name: connector-tls
+            mountPath: /etc/connector-tls
+            readOnly: true
+          {{- end }}
           env:
           - name: INFLUXDB_TOKEN
             valueFrom:
@@ -85,6 +90,11 @@ spec:
         - name: controlplane-redis-client-tls
           secret:
             secretName: {{ .Values.redisClientTLS.existingSecret | quote }}
+        {{- if .Values.remoteControl.config.connectorStream.enabled }}
+        - name: connector-tls
+          secret:
+            secretName: controlplane-connector-tls
+        {{- end }}
       {{- with .Values.remoteControl.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
