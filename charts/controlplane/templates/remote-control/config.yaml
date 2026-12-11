@@ -63,8 +63,8 @@ data:
     [session_control.connector_session.tls]
     enabled   = {{ .Values.remoteControl.config.connectorStream.enabled }}
     addr      = ":8083"
-    cert_file = "/etc/connector-tls/tls.crt"
-    key_file  = "/etc/connector-tls/tls.key"
+    cert_file = "/etc/connector-stream/tls.crt"
+    key_file  = "/etc/connector-stream/tls.key"
 
     [session_control.zitadel]
     instance_url = "{{ .Values.remoteControl.config.zitadel.instanceURL }}"

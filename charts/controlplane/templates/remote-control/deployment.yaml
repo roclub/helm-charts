@@ -73,8 +73,8 @@ spec:
             mountPath: /etc/redis/tls
             readOnly: true
           {{- if .Values.remoteControl.config.connectorStream.enabled }}
-          - name: connector-tls
-            mountPath: /etc/connector-tls
+          - name: connector-stream
+            mountPath: /etc/connector-stream
             readOnly: true
           {{- end }}
           env:
@@ -91,9 +91,9 @@ spec:
           secret:
             secretName: {{ .Values.redisClientTLS.existingSecret | quote }}
         {{- if .Values.remoteControl.config.connectorStream.enabled }}
-        - name: connector-tls
+        - name: connector-stream
           secret:
-            secretName: controlplane-connector-tls
+            secretName: controlplane-connector-stream
         {{- end }}
       {{- with .Values.remoteControl.nodeSelector }}
       nodeSelector:

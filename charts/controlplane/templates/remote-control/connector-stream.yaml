@@ -9,13 +9,13 @@
 apiVersion: cert-manager.io/v1
 kind: Issuer
 metadata:
-  name: controlplane-connector-tls-letsencrypt
+  name: controlplane-connector-stream-letsencrypt
 spec:
   acme:
     server: {{ $tls.acmeServer | quote }}
     email: {{ $tls.acmeEmail | quote }}
     privateKeySecretRef:
-      name: controlplane-connector-tls-letsencrypt
+      name: controlplane-connector-stream-letsencrypt
     solvers:
       - dns01:
           route53:
@@ -27,9 +27,9 @@ spec:
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
-  name: controlplane-connector-tls
+  name: controlplane-connector-stream
 spec:
-  secretName: controlplane-connector-tls
+  secretName: controlplane-connector-stream
   duration: 2160h # 90d
   renewBefore: 360h # 15d
   privateKey:
@@ -40,7 +40,7 @@ spec:
   dnsNames:
     - {{ $tls.publicHost | quote }}
   issuerRef:
-    name: controlplane-connector-tls-letsencrypt
+    name: controlplane-connector-stream-letsencrypt
     kind: Issuer
     group: cert-manager.io
 ---
@@ -56,7 +56,7 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: controlplane-connector-tls
+  name: controlplane-connector-stream
   labels:
     {{- include "controlplane.labels" . | nindent 4 }}
   annotations:
@@ -66,7 +66,7 @@ spec:
   type: LoadBalancer
   loadBalancerClass: tailscale
   ports:
-    - name: connector-tls
+    - name: connector-stream
       port: 8083
       targetPort: 8083
       protocol: TCP
