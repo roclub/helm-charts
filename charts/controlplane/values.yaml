@@ -119,6 +119,19 @@ remoteControl:
       sslrootcert: ""
       search_path: ""
 
+    # REP-0083 session usage store. Defaults keep Redis and send nothing to Solvimon.
+    session_usage_store:
+      intervalStore: "redis"
+      solvimonEnabled: false
+      solvimonIngestFrom: ""
+      host: ""
+      port: 5432
+      dbname: ""
+      user: ""
+      password: ""
+      sslmode: "verify-full"
+      search_path: ""
+
 
     influx:
       org: "roclub"
@@ -553,3 +566,88 @@ redis:
 
 redisClientTLS:
   existingSecret: "controlplane-redis-client-tls"
+
+# CloudNativePG cluster for the controlplane database. Mirrors controlplane-app postgres.
+# Disabled by default. When enabled, remoteControl.config.session_usage_store is rendered from
+# the values below and the migration role owns the public schema of the controlplane database.
+controlplanePostgres:
+  enabled: false
+  # annotations are added to secrets, certificate and recovery object store.
+  # Sync wave -10 creates them before the cluster.
+  annotations:
+    argocd.argoproj.io/sync-wave: "-10"
+  connection:
+    port: 5432
+    database: "controlplane"
+    sslMode: "require"
+  users:
+    superuser:
+      name: "postgres"
+      password: ""
+    runtime:
+      name: "controlplane_runtime"
+      password: ""
+    migration:
+      name: "controlplane_migration"
+      password: ""
+  # migration configures the schema Job. It runs as the migration role.
+  migration:
+    image:
+      repository: "ghcr.io/roclub/controlplane-session-control"
+      # tag defaults to remoteControl.image.tag, then Chart.AppVersion.
+      tag: ""
+    # Argo CD Sync hook: runs after the cluster (-5) and before the rest of the release (wave 0).
+    annotations:
+      argocd.argoproj.io/hook: Sync
+      argocd.argoproj.io/sync-wave: "0"
+      argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    backoffLimit: 5
+    activeDeadlineSeconds: 3600
+    resources:
+      requests:
+        cpu: "100m"
+        memory: "128Mi"
+      limits:
+        cpu: "200m"
+        memory: "256Mi"
+  cluster:
+    # Sync wave -5 runs after secrets (-10) and before the migration hook (0).
+    annotations:
+      argocd.argoproj.io/sync-wave: "-5"
+    instances: 1
+    imageName: "ghcr.io/cloudnative-pg/postgresql:18.4-system-trixie"
+    storage:
+      className: "aws-gp3-daily-backup"
+      size: "50Gi"
+    resources:
+      requests:
+        cpu: "100m"
+        memory: "256Mi"
+      limits:
+        cpu: "200m"
+        memory: "512Mi"
+  recovery:
+    enabled: false
+    destinationPath: ""
+    serverName: ""
+    recoveryTarget: {}
+    credentials:
+      existingSecret: ""
+      accessKeyIdKey: "ACCESS_KEY_ID"
+      secretAccessKeyKey: "ACCESS_SECRET_KEY"
+  backup:
+    enabled: true
+    scheduledBackup:
+      annotations: {}
+    schedule: "0 0 2 * * *"
+    retentionPolicy: "7d"
+    serverName: ""
+    objectStore:
+      annotations:
+        argocd.argoproj.io/sync-wave: "-10"
+      # Required when backup.enabled is true. Example: s3://<bucket>
+      destinationPath: ""
+      # Values must be base64 encoded. The Secret template does not encode them.
+      credentials:
+        accessKeyId: ""
+        secretAccessKey: ""
