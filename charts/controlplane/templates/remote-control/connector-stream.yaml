@@ -6,6 +6,9 @@
 {{- if not $tls.tags }}
 {{- fail "remoteControl.config.connectorStream.tags is required when connectorStream is enabled (must match the ACL grant, e.g. tag:controlplane-dev)" }}
 {{- end }}
+{{- if not $tls.proxyGroup }}
+{{- fail "remoteControl.config.connectorStream.proxyGroup is required when connectorStream is enabled (e.g. controlplane-connector)" }}
+{{- end }}
 # ClusterIssuer so the Route53 solver can use cert-manager's ambient AWS credentials,
 # which cert-manager disables for namespaced Issuers by default.
 apiVersion: cert-manager.io/v1
