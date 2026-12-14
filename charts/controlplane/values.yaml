@@ -144,6 +144,22 @@ remoteControl:
     controlplaneApp:
       address: ""
 
+    # ConnectorSession over TLS on :8083, reached through a Tailscale ProxyGroup (operator).
+    # The cert is a public Let's Encrypt cert (DNS-01 on Route53) for publicHost, which is a
+    # CNAME to the MagicDNS name of the ProxyGroup. Use the staging ACME server in dev first.
+    connectorStream:
+      enabled: false
+      publicHost: ""      # e.g. controlplane-stream.dev.roclub.io
+      acmeServer: "https://acme-v02.api.letsencrypt.org/directory"
+      acmeEmail: "platformengineering@roclub.com"
+      route53:
+        region: "eu-central-1"
+        hostedZoneID: "Z014743627GZM6VTA9N24"
+      hostname: ""        # MagicDNS hostname, e.g. controlplane-dev
+      proxyGroup: ""      # e.g. controlplane-connector
+      replicas: 2
+      tags: []            # e.g. ["tag:controlplane-dev"]
+
     zitadel:
       instanceURL: ""
       serviceAccountKey: ""

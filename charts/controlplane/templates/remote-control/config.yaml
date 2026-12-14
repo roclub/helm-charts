@@ -60,6 +60,12 @@ data:
     [session_control.controlplane_app]
     address = "{{ .Values.remoteControl.config.controlplaneApp.address }}"
 
+    [session_control.connector_session.tls]
+    enabled   = {{ .Values.remoteControl.config.connectorStream.enabled }}
+    addr      = ":8083"
+    cert_file = "/etc/connector-stream/tls.crt"
+    key_file  = "/etc/connector-stream/tls.key"
+
     [session_control.zitadel]
     instance_url = "{{ .Values.remoteControl.config.zitadel.instanceURL }}"
     service_account_key = "{{ .Values.remoteControl.config.zitadel.serviceAccountKey }}"
