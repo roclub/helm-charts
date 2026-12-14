@@ -67,7 +67,10 @@ metadata:
     {{- include "controlplane.labels" . | nindent 4 }}
   annotations:
     tailscale.com/proxy-group: {{ $tls.proxyGroup | quote }}
+    tailscale.com/tags: {{ join "," $tls.tags | quote }}
+    {{- if $tls.hostname }}
     tailscale.com/hostname: {{ $tls.hostname | quote }}
+    {{- end }}
 spec:
   type: LoadBalancer
   loadBalancerClass: tailscale
