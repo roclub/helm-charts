@@ -6,16 +6,19 @@
 {{- if not $tls.tags }}
 {{- fail "remoteControl.config.connectorStream.tags is required when connectorStream is enabled (must match the ACL grant, e.g. tag:controlplane-dev)" }}
 {{- end }}
+# ClusterIssuer so the Route53 solver can use cert-manager's ambient AWS credentials,
+# which cert-manager disables for namespaced Issuers by default.
 apiVersion: cert-manager.io/v1
-kind: Issuer
+kind: ClusterIssuer
 metadata:
-  name: controlplane-connector-stream-letsencrypt
+  name: {{ include "controlplane.fullname" . }}-connector-stream-letsencrypt
 spec:
   acme:
     server: {{ $tls.acmeServer | quote }}
+    preferredChain: ""
     email: {{ $tls.acmeEmail | quote }}
     privateKeySecretRef:
-      name: controlplane-connector-stream-letsencrypt
+      name: {{ include "controlplane.fullname" . }}-connector-stream-letsencrypt
     solvers:
       - dns01:
           route53:
@@ -40,8 +43,8 @@ spec:
   dnsNames:
     - {{ $tls.publicHost | quote }}
   issuerRef:
-    name: controlplane-connector-stream-letsencrypt
-    kind: Issuer
+    name: {{ include "controlplane.fullname" . }}-connector-stream-letsencrypt
+    kind: ClusterIssuer
     group: cert-manager.io
 ---
 apiVersion: tailscale.com/v1alpha1
