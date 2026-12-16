@@ -60,6 +60,14 @@ data:
     [session_control.controlplane_app]
     address = "{{ .Values.remoteControl.config.controlplaneApp.address }}"
 
+    [session_control.connector_session]
+    enabled = {{ .Values.remoteControl.config.connectorStream.enabled }}
+    address = ":8082"
+    heartbeat_interval_seconds = 10
+    heartbeat_timeout_seconds = 30
+    drain_reconnect_max_seconds = 10
+    drain_timeout_seconds = 5
+
     [session_control.connector_session.tls]
     enabled   = {{ .Values.remoteControl.config.connectorStream.enabled }}
     addr      = ":8083"
