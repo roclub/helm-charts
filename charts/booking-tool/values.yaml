@@ -45,6 +45,14 @@ service:
 
 domainNames: []
 
+networkPolicy:
+  annotations: {}
+  # Envoy data-plane Pods run here, independently of the Gateway's namespace.
+  allowedNamespace: "envoy-gateway-system"
+  allowedPodSelector:
+    app.kubernetes.io/component: "proxy"
+    app.kubernetes.io/name: "envoy"
+
 # Enable only after the Gateway accepts the namespace and serves these hostnames.
 # Booking-tool handles browser login itself; do not attach the API JWT policy.
 gatewayApi:
@@ -52,6 +60,11 @@ gatewayApi:
   gatewayName: ""
   gatewayNamespace: ""
   annotations: {}
+
+cloudfront:
+  enabled: false
+  hostedZoneId: ""
+  originPrefixListId: ""
 
 # Inline application config.yaml, rendered into a ConfigMap and mounted at /srv/config.yaml.
 # TLS terminates outside the Pod; empty defaults are not runnable.
@@ -81,6 +94,8 @@ config:
     smtp_port: 587
     smtp_user: ""
     smtp_password: ""
+    # For SES on EKS, set secretRefs.username and secretRefs.password to Secrets
+    # Manager names instead of inline credentials. Restart Pods after rotation.
   conference:
     base_url: ""
   storage:

@@ -24,6 +24,54 @@ spec:
       automountServiceAccountToken: false
       imagePullSecrets:
         {{- toYaml .Values.imagePullSecrets | nindent 8 }}
+      {{- with .Values.config.email.secretRefs }}
+      securityContext:
+        fsGroup: 65532
+      initContainers:
+        - name: prepare-smtp-config
+          image: amazon/aws-cli:2.34.0@sha256:97cc5f847898f54432492c128408c62e0df2153d9ad36573be8e5a03826123b0
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          env:
+            - name: HOME
+              value: /runtime
+            - name: AWS_EC2_METADATA_DISABLED
+              value: "true"
+            - name: SMTP_USERNAME_SECRET
+              value: {{ .username | quote }}
+            - name: SMTP_PASSWORD_SECRET
+              value: {{ .password | quote }}
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              : "${AWS_ROLE_ARN:?IRSA role required}" "${AWS_WEB_IDENTITY_TOKEN_FILE:?IRSA token required}"
+              umask 077
+              read_secret() {
+                aws secretsmanager get-secret-value --secret-id "$1" --query SecretString --output json --no-cli-pager
+              }
+              username=$(read_secret "$SMTP_USERNAME_SECRET")
+              password=$(read_secret "$SMTP_PASSWORD_SECRET")
+              for credential in "$username" "$password"; do
+                case "$credential" in
+                  ''|'""'|null) echo "Missing SMTP SecretString" >&2; exit 1 ;;
+                esac
+              done
+              cat /input/config.yaml > /runtime/config.tmp
+              printf '\n  smtp_user: %s\n  smtp_password: %s\n' "$username" "$password" >> /runtime/config.tmp
+              mv /runtime/config.tmp /runtime/config.yaml
+          volumeMounts:
+            - name: app-config
+              mountPath: /input
+              readOnly: true
+            - name: runtime-config
+              mountPath: /runtime
+      {{- end }}
       containers:
         - name: {{ .Chart.Name }}
           image: "{{ .Values.image.repository }}:{{ default .Chart.AppVersion .Values.image.tag }}"
@@ -36,7 +84,7 @@ spec:
               containerPort: {{ .Values.service.httpPort }}
               protocol: TCP
           volumeMounts:
-            - name: app-config
+            - name: {{ ternary "runtime-config" "app-config" (not (empty .Values.config.email.secretRefs)) }}
               mountPath: /srv/config.yaml
               subPath: config.yaml
               readOnly: true
@@ -64,6 +112,12 @@ spec:
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
       volumes:
+        {{- if .Values.config.email.secretRefs }}
+        - name: runtime-config
+          emptyDir:
+            medium: Memory
+            sizeLimit: 8Mi
+        {{- end }}
         - name: app-config
           configMap:
             name: {{ include "booking-tool.fullname" . }}-deployment-config

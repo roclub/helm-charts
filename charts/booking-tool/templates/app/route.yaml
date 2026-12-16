@@ -13,8 +13,13 @@ spec:
   parentRefs:
     - group: gateway.networking.k8s.io
       kind: Gateway
+      {{- if .Values.cloudfront.enabled }}
+      name: {{ include "booking-tool.fullname" . }}
+      namespace: {{ .Release.Namespace }}
+      {{- else }}
       name: {{ .Values.gatewayApi.gatewayName | quote }}
       namespace: {{ .Values.gatewayApi.gatewayNamespace | quote }}
+      {{- end }}
   hostnames:
     {{- toYaml .Values.domainNames | nindent 4 }}
   rules:

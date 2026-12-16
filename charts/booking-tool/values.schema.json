@@ -66,6 +66,20 @@
       "uniqueItems": true,
       "items": { "type": "string", "minLength": 1 }
     },
+    "networkPolicy": {
+      "type": "object",
+      "properties": {
+        "annotations": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "allowedNamespace": { "type": "string", "minLength": 1 },
+        "allowedPodSelector": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        }
+      }
+    },
     "gatewayApi": {
       "type": "object",
       "required": ["enabled", "gatewayName", "gatewayNamespace", "annotations"],
@@ -78,13 +92,16 @@
           "type": "object",
           "additionalProperties": { "type": "string" }
         }
-      },
-      "if": { "properties": { "enabled": { "const": true } } },
-      "then": {
-        "properties": {
-          "gatewayName": { "minLength": 1 },
-          "gatewayNamespace": { "minLength": 1 }
-        }
+      }
+    },
+    "cloudfront": {
+      "type": "object",
+      "required": ["enabled"],
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "hostedZoneId": { "type": "string" },
+        "originPrefixListId": { "type": "string" }
       }
     },
     "config": {
@@ -98,6 +115,83 @@
         },
         "controlplane_authz": {
           "$ref": "#/definitions/serviceAccountClient"
+        },
+        "email": {
+          "type": "object",
+          "properties": {
+            "sender": { "type": "string" },
+            "smtp_host": { "type": "string" },
+            "smtp_user": { "type": "string" },
+            "smtp_password": { "type": "string" },
+            "secretRefs": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["username", "password"],
+              "properties": {
+                "username": { "type": "string", "minLength": 1 },
+                "password": { "type": "string", "minLength": 1 }
+              }
+            }
+          },
+          "dependencies": {
+            "secretRefs": {
+              "required": ["sender", "smtp_host"],
+              "properties": {
+                "sender": { "minLength": 1 },
+                "smtp_host": { "pattern": "^email-smtp\\.[a-z0-9-]+\\.amazonaws\\.com$" },
+                "smtp_user": { "maxLength": 0 },
+                "smtp_password": { "maxLength": 0 }
+              }
+            }
+          },
+          "if": {
+            "required": ["smtp_host", "sender"],
+            "not": { "required": ["secretRefs"] },
+            "properties": {
+              "smtp_host": { "pattern": "^email-smtp\\.[a-z0-9-]+\\.amazonaws\\.com$" },
+              "sender": { "minLength": 1 }
+            }
+          },
+          "then": {
+            "required": ["sender", "smtp_user", "smtp_password"],
+            "properties": {
+              "sender": { "minLength": 1 },
+              "smtp_user": { "minLength": 1 },
+              "smtp_password": { "minLength": 1 }
+            }
+          }
+        },
+        "sms": {
+          "type": "object",
+          "properties": {
+            "region": { "type": "string" },
+            "origins": {
+              "type": "object",
+              "additionalProperties": { "type": "string" }
+            },
+            "default_origin": { "type": "string" }
+          },
+          "if": {
+            "required": ["region"],
+            "properties": { "region": { "minLength": 1 } }
+          },
+          "then": {
+            "properties": {
+              "origins": {
+                "additionalProperties": { "minLength": 1 }
+              }
+            },
+            "anyOf": [
+              {
+                "required": ["origins"],
+                "properties": { "origins": { "minProperties": 1 } }
+              },
+              {
+                "required": ["default_origin"],
+                "properties": { "default_origin": { "minLength": 1 } }
+              }
+            ]
+          }
         },
         "deployment": {
           "type": "object",
@@ -217,6 +311,35 @@
     "required": ["domainNames"],
     "properties": { "domainNames": { "minItems": 1 } }
   },
+  "allOf": [
+    {
+      "if": { "properties": { "cloudfront": { "properties": { "enabled": { "const": true } } } } },
+      "then": {
+        "properties": {
+          "cloudfront": {
+            "required": ["hostedZoneId", "originPrefixListId"],
+            "properties": {
+              "hostedZoneId": { "pattern": "^Z[A-Z0-9]+$" },
+              "originPrefixListId": { "pattern": "^pl-[0-9a-f]+$" }
+            }
+          },
+          "gatewayApi": { "properties": { "enabled": { "const": true }, "gatewayName": { "maxLength": 0 }, "gatewayNamespace": { "maxLength": 0 } } },
+          "domainNames": {
+            "minItems": 1, "maxItems": 1,
+            "items": { "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$" }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "gatewayApi": {
+            "if": { "properties": { "enabled": { "const": true } } },
+            "then": { "properties": { "gatewayName": { "minLength": 1 }, "gatewayNamespace": { "minLength": 1 } } }
+          }
+        }
+      }
+    }
+  ],
   "definitions": {
     "postgresIdentifier": {
       "type": "string",

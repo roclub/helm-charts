@@ -1,0 +1,87 @@
+{{- if .Values.cloudfront.enabled }}
+{{- $host := first .Values.domainNames }}
+{{- $domain := splitn "." 2 $host }}
+apiVersion: aws.roclub.io/v1alpha1
+kind: CloudfrontWafClaim
+metadata:
+  name: {{ $host }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  providerConfigName: default
+  recordName: {{ $domain._0 }}
+  zoneName: {{ $domain._1 }}
+  hostedZoneId: {{ .Values.cloudfront.hostedZoneId | quote }}
+  loadBalancerName: {{ include "booking-tool.fullname" . }}
+  loadBalancerNamespace: {{ .Release.Namespace }}
+  # CachingDisabled and AllViewer: preserve session cookies, Authorization and query strings.
+  cachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+  originRequestPolicyId: 216adef6-5c7f-47e4-b989-5492eafa07d3
+  responseHeadersPolicyId: e61eb60c-9c35-4d20-a928-2b84e02af89c
+  wafVisibilityEnabled: true
+  wafRules:
+    - name: BookingRate
+      priority: 0
+      action:
+        count: {}
+      statement:
+        rateBasedStatement:
+          aggregateKeyType: IP
+          limit: 1000
+          evaluationWindowSec: 300
+      visibilityConfig:
+        sampledRequestsEnabled: false
+        cloudwatchMetricsEnabled: true
+        metricName: BookingRate
+    {{- range $index, $group := list "AWSManagedRulesAmazonIpReputationList" "AWSManagedRulesKnownBadInputsRuleSet" "AWSManagedRulesCommonRuleSet" }}
+    - name: {{ $group }}
+      priority: {{ add1 $index }}
+      overrideAction:
+        none: {}
+      statement:
+        managedRuleGroupStatement:
+          vendorName: AWS
+          name: {{ $group }}
+          {{- if eq $group "AWSManagedRulesCommonRuleSet" }}
+          ruleActionOverrides:
+            - name: SizeRestrictions_BODY
+              actionToUse:
+                count: {}
+          {{- end }}
+      visibilityConfig:
+        sampledRequestsEnabled: false
+        cloudwatchMetricsEnabled: true
+        metricName: {{ $group }}
+    {{- end }}
+    # Restore the managed size block except for booking's multipart upload routes.
+    - name: BlockOversizeNonUploadBody
+      priority: 4
+      action:
+        block: {}
+      statement:
+        andStatement:
+          statements:
+            - labelMatchStatement:
+                scope: LABEL
+                key: awswaf:managed:aws:core-rule-set:SizeRestrictions_Body
+            - notStatement:
+                statement:
+                  andStatement:
+                    statements:
+                      - byteMatchStatement:
+                          fieldToMatch: { method: {} }
+                          positionalConstraint: EXACTLY
+                          searchString: {{ "POST" | b64enc | quote }}
+                          textTransformations: [{ priority: 0, type: NONE }]
+                      - regexMatchStatement:
+                          fieldToMatch: { singleHeader: { name: content-type } }
+                          regexString: '^multipart/form-data[ \t]*;'
+                          textTransformations: [{ priority: 0, type: LOWERCASE }]
+                      - regexMatchStatement:
+                          fieldToMatch: { uriPath: {} }
+                          regexString: '^/(dispatch/operators(/[0-9a-fA-F-]{36})?|((api/v1|dispatch)/operators/[0-9a-fA-F-]{36}/certifications))$'
+                          textTransformations: [{ priority: 0, type: NONE }]
+      visibilityConfig:
+        sampledRequestsEnabled: false
+        cloudwatchMetricsEnabled: true
+        metricName: BlockOversizeNonUploadBody
+{{- end }}

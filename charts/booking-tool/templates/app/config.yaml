@@ -14,7 +14,14 @@ data:
       port: {{ .Values.service.httpPort }}
     database:
       dsn: {{ include "booking-tool.postgresURL" (dict "root" . "user" .Values.postgres.users.runtime) | quote }}
+    {{- if .Values.config.email.secretRefs }}
+    {{- omit .Values.config "annotations" "email" | toYaml | nindent 4 }}
+    {{- /* The init container appends two JSON-quoted fields to this final mapping. */}}
+    email:
+      {{- omit .Values.config.email "secretRefs" "smtp_user" "smtp_password" | toYaml | nindent 6 }}
+    {{- else }}
     {{- omit .Values.config "annotations" | toYaml | nindent 4 }}
+    {{- end }}
 ---
 apiVersion: v1
 kind: ConfigMap
