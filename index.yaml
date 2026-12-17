@@ -2517,6 +2517,24 @@ entries:
     version: 0.4.1
   controlplane:
   - apiVersion: v2
+    appVersion: feat-connector-stream-tls-20261217074215-f3f1e70
+    created: "2026-12-17T07:43:55.864610755Z"
+    dependencies:
+    - name: influxdb2
+      repository: https://helm.influxdata.com/
+      version: 2.1.2
+    - name: redis
+      repository: https://charts.bitnami.com/bitnami
+      version: 23.1.1
+    description: Deploys all microservices associated with managing and controlling
+      the roclub connectors
+    digest: 1507ca4fe6751c5aa80ff86eb58a15b86746c6d0729e21f6af4a325983b2804c
+    name: controlplane
+    type: application
+    urls:
+    - https://github.com/roclub/helm-charts/releases/download/controlplane-2.60.26/controlplane-2.60.26.tgz
+    version: 2.60.26
+  - apiVersion: v2
     appVersion: dummy-expose-8083-20261216141753-22feadb
     created: "2026-12-16T14:21:35.794834512Z"
     dependencies:
@@ -9646,4 +9664,4 @@ entries:
     urls:
     - https://github.com/roclub/helm-charts/releases/download/roclub-websocket-0.1.0/roclub-websocket-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-16T17:16:19.717263141Z"
+generated: "2026-12-17T07:43:55.865396508Z"
