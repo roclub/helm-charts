@@ -2,7 +2,7 @@ apiVersion: v2
 name: controlplane
 description: Deploys all microservices associated with managing and controlling the roclub connectors
 type: application
-version: 2.60.26
+version: 2.60.27
 appVersion: "feat-connector-stream-tls-20261217074215-f3f1e70"
 dependencies:
   - name: influxdb2
