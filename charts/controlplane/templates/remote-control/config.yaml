@@ -66,6 +66,7 @@ data:
     heartbeat_timeout_seconds = 30
     drain_reconnect_max_seconds = 10
     drain_timeout_seconds = 5
+    audience = "session-control"
 
     [session_control.connector_session.tls]
     enabled   = {{ .Values.remoteControl.config.connectorStream.enabled }}
