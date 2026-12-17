@@ -67,6 +67,8 @@ data:
     drain_reconnect_max_seconds = 10
     drain_timeout_seconds = 5
     audience = "session-control"
+    auth_token_max_age_seconds = 300
+    auth_iot_call_timeout_seconds = 2
 
     [session_control.connector_session.tls]
     enabled   = {{ .Values.remoteControl.config.connectorStream.enabled }}
