@@ -1,0 +1,82 @@
+{{- $checker := .Values.influxdbBackupChecker }}
+{{- $stage := required "stage is required" .Values.stage }}
+{{- $bucket := default (printf "controlplane-%s-influxdb-backups" $stage) $checker.bucket }}
+{{- $_ := required "influxdbBackupChecker.region is required" $checker.region }}
+{{- $_ := required "influxdbBackupChecker.schedule is required" $checker.schedule }}
+{{- $_ := required "influxdbBackupChecker.storage.sizeLimit is required" $checker.storage.sizeLimit }}
+{{- range $field := list "activeDeadlineSeconds" "backoffLimit" "successfulJobsHistoryLimit" "failedJobsHistoryLimit" }}
+{{- $value := toString (index $checker $field) }}
+{{- $max := "2147483647" }}
+{{- if eq $field "activeDeadlineSeconds" }}
+{{- $max = "9223372036854775807" }}
+{{- end }}
+{{- if or (not (regexMatch "^(0|[1-9][0-9]*)$" $value)) (gt (len $value) (len $max)) (and (eq (len $value) (len $max)) (gt $value $max)) (and (eq $field "activeDeadlineSeconds") (eq $value "0")) }}
+{{- fail (printf "influxdbBackupChecker.%s is outside its permitted integer range" $field) }}
+{{- end }}
+{{- end }}
+{{- range $kind := list "requests" "limits" }}
+{{- $resourceValues := index ($checker.resources | default dict) $kind | default dict }}
+{{- range $resource := list "cpu" "memory" "ephemeral-storage" }}
+{{- $_ := required (printf "influxdbBackupChecker.resources.%s.%s is required" $kind $resource) (index $resourceValues $resource) }}
+{{- end }}
+{{- end }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ printf "%s-influxdb-backup-checker" (include "controlplane.fullname" . | trunc 28 | trimSuffix "-") }}
+  labels:
+    {{- include "controlplane.labels" . | nindent 4 }}
+    app.kubernetes.io/component: influxdb-backup-checker
+spec:
+  schedule: {{ $checker.schedule | quote }}
+  suspend: {{ not $checker.scheduleEnabled }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: {{ $checker.successfulJobsHistoryLimit }}
+  failedJobsHistoryLimit: {{ $checker.failedJobsHistoryLimit }}
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: {{ $checker.activeDeadlineSeconds }}
+      backoffLimit: {{ $checker.backoffLimit }}
+      template:
+        metadata:
+          labels:
+            {{- include "controlplane.labels" . | nindent 12 }}
+            app.kubernetes.io/component: influxdb-backup-checker
+        spec:
+          serviceAccountName: {{ default (printf "%s-controlplane-influxdb-backup-checker" $stage) $checker.serviceAccount.name }}
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          containers:
+            - name: checker
+              image: docker.io/amazon/aws-cli:2.43.7@sha256:7c55c4b0a46756763006bc78766dcbcbb30f1642f26a5ec73b31af255bff12bd
+              imagePullPolicy: IfNotPresent
+              command: ["/bin/sh", "/scripts/influxdb-backup-checker.sh"]
+              env:
+                - name: ENVIRONMENT
+                  value: {{ $stage | quote }}
+                - name: BACKUP_BUCKET
+                  value: {{ $bucket | quote }}
+                - name: AWS_REGION
+                  value: {{ $checker.region | quote }}
+                - name: AWS_EC2_METADATA_DISABLED
+                  value: "true"
+                - name: AWS_RETRY_MODE
+                  value: standard
+                - name: AWS_MAX_ATTEMPTS
+                  value: "3"
+              resources:
+                {{- toYaml $checker.resources | nindent 16 }}
+              volumeMounts:
+                - name: checker-scripts
+                  mountPath: /scripts
+                  readOnly: true
+                - name: checker-work
+                  mountPath: /tmp
+          volumes:
+            - name: checker-scripts
+              configMap:
+                name: {{ printf "%s-influxdb-checker-scripts" (include "controlplane.fullname" . | trunc 38 | trimSuffix "-") }}
+                defaultMode: 0555
+            - name: checker-work
+              emptyDir:
+                sizeLimit: {{ $checker.storage.sizeLimit | quote }}

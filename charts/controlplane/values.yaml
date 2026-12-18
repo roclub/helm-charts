@@ -354,6 +354,66 @@ podMonitors:
   additionalLabels:
     prometheus.io/instance: primary
 
+influxdbBackup:
+  # Set true to enable the schedule. Manual Jobs can still run.
+  scheduleEnabled: false
+  # Leave blank to use controlplane-<stage>-influxdb-backups.
+  bucket: ""
+  region: "eu-central-1"
+  # Six hours bounds a stalled backup; adjust after measuring backup duration.
+  activeDeadlineSeconds: 21600
+  serviceAccount:
+    # Leave blank to use <stage>-controlplane-influxdb-backup.
+    name: ""
+  storage:
+    # Initial budget. Measure the backup before enabling the schedule.
+    sizeLimit: 2Gi
+  resources:
+    backup:
+      requests:
+        cpu: 100m
+        memory: 128Mi
+        ephemeral-storage: 2Gi
+      limits:
+        cpu: 1
+        memory: 512Mi
+        ephemeral-storage: 3Gi
+    upload:
+      requests:
+        cpu: 100m
+        memory: 128Mi
+        ephemeral-storage: 2Gi
+      limits:
+        cpu: 1
+        memory: 512Mi
+        ephemeral-storage: 3Gi
+
+influxdbBackupChecker:
+  # Set true to enable the schedule. Manual Jobs can still run.
+  scheduleEnabled: false
+  # Leave blank to use controlplane-<stage>-influxdb-backups.
+  bucket: ""
+  region: "eu-central-1"
+  schedule: "0 * * * *"
+  activeDeadlineSeconds: 300
+  backoffLimit: 0
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 3
+  serviceAccount:
+    # Leave blank to use <stage>-controlplane-influxdb-backup-checker.
+    name: ""
+  storage:
+    sizeLimit: 64Mi
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+      ephemeral-storage: 32Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+      ephemeral-storage: 128Mi
+
 influxdb2:
   enabled: true
 

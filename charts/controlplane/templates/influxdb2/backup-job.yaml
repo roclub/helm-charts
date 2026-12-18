@@ -1,0 +1,113 @@
+{{- $backup := .Values.influxdbBackup }}
+{{- $stage := required "stage is required" .Values.stage }}
+{{- $bucket := default (printf "controlplane-%s-influxdb-backups" $stage) $backup.bucket }}
+{{- $influx := index .Subcharts "influxdb2" }}
+{{- $influxName := include "influxdb.fullname" $influx }}
+{{- $deadline := toString $backup.activeDeadlineSeconds }}
+{{- if or (not (regexMatch "^[1-9][0-9]*$" $deadline)) (lt (int64 $deadline) 1) }}
+{{- fail "influxdbBackup.activeDeadlineSeconds must be a positive integer" }}
+{{- end }}
+{{- $_ := required "influxdbBackup.storage.sizeLimit must be measured before enabling backup" $backup.storage.sizeLimit }}
+{{- range $container := list "backup" "upload" }}
+{{- $containerResources := index ($backup.resources | default dict) $container | default dict }}
+{{- range $kind := list "requests" "limits" }}
+{{- $resourceValues := index $containerResources $kind | default dict }}
+{{- $_ := required (printf "influxdbBackup.resources.%s.%s.cpu is required" $container $kind) (index $resourceValues "cpu") }}
+{{- $_ := required (printf "influxdbBackup.resources.%s.%s.memory is required" $container $kind) (index $resourceValues "memory") }}
+{{- end }}
+{{- end }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ printf "%s-influxdb-backup" (include "controlplane.fullname" . | trunc 36 | trimSuffix "-") }}
+  labels:
+    {{- include "controlplane.labels" . | nindent 4 }}
+    app.kubernetes.io/component: influxdb-backup
+spec:
+  schedule: "0 4 * * *"
+  timeZone: "Europe/Berlin"
+  suspend: {{ not $backup.scheduleEnabled }}
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: {{ $deadline }}
+      backoffLimit: 0
+      template:
+        metadata:
+          labels:
+            {{- include "controlplane.labels" . | nindent 12 }}
+            app.kubernetes.io/component: influxdb-backup
+        spec:
+          serviceAccountName: {{ default (printf "%s-controlplane-influxdb-backup" $stage) $backup.serviceAccount.name }}
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          initContainers:
+            - name: check-backup-prefix
+              image: docker.io/amazon/aws-cli:2.43.7@sha256:7c55c4b0a46756763006bc78766dcbcbb30f1642f26a5ec73b31af255bff12bd
+              imagePullPolicy: IfNotPresent
+              command: ["/bin/sh", "/scripts/backup-upload.sh", "preflight"]
+              env:
+                - name: BACKUP_BUCKET
+                  value: {{ $bucket | quote }}
+                - name: AWS_REGION
+                  value: {{ $backup.region | quote }}
+              resources:
+                {{- toYaml $backup.resources.upload | nindent 16 }}
+              volumeMounts:
+                - name: backup-scripts
+                  mountPath: /scripts
+                  readOnly: true
+                - name: backup-work
+                  mountPath: /work
+            - name: create-session-usage-backup
+              image: docker.io/library/influxdb:2.7.12-alpine@sha256:991673dc2d237bd79b15d6627410d72de111387e7dac673dbb92cf3333ffcc8c
+              imagePullPolicy: IfNotPresent
+              command: ["/bin/sh", "/scripts/influxdb-backup.sh"]
+              env:
+                - name: BACKUP_DIR
+                  value: /work/run
+                - name: INFLUX_HOST
+                  value: {{ printf "http://%s.%s.svc.cluster.local:%v" $influxName .Release.Namespace $influx.Values.service.port | quote }}
+                - name: INFLUX_ORG
+                  value: {{ $influx.Values.adminUser.organization | quote }}
+                - name: INFLUX_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ default (printf "%s-auth" $influxName) $influx.Values.adminUser.existingSecret | quote }}
+                      key: admin-token
+              resources:
+                {{- toYaml $backup.resources.backup | nindent 16 }}
+              volumeMounts:
+                - name: backup-scripts
+                  mountPath: /scripts
+                  readOnly: true
+                - name: backup-work
+                  mountPath: /work
+          containers:
+            - name: upload-session-usage-backup
+              image: docker.io/amazon/aws-cli:2.43.7@sha256:7c55c4b0a46756763006bc78766dcbcbb30f1642f26a5ec73b31af255bff12bd
+              imagePullPolicy: IfNotPresent
+              command: ["/bin/sh", "/scripts/backup-upload.sh"]
+              env:
+                - name: BACKUP_BUCKET
+                  value: {{ $bucket | quote }}
+                - name: AWS_REGION
+                  value: {{ $backup.region | quote }}
+                - name: BACKUP_DIR
+                  value: /work/run
+              resources:
+                {{- toYaml $backup.resources.upload | nindent 16 }}
+              volumeMounts:
+                - name: backup-scripts
+                  mountPath: /scripts
+                  readOnly: true
+                - name: backup-work
+                  mountPath: /work
+          volumes:
+            - name: backup-scripts
+              configMap:
+                name: {{ include "controlplane.fullname" . }}-influxdb-backup-scripts
+                defaultMode: 0555
+            - name: backup-work
+              emptyDir:
+                sizeLimit: {{ $backup.storage.sizeLimit | quote }}
