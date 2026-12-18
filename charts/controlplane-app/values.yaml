@@ -152,7 +152,7 @@ podMonitors:
   # podMonitors.namespace is the namespace where the PodMonitor is created.
   namespace: "monitoring"
   # podMonitors.interval is the scrape interval.
-  interval: "30s"
+  interval: "60s"
   # podMonitors.additionalLabels are added to PodMonitor metadata for Prometheus discovery.
   additionalLabels:
     prometheus.io/instance: "primary"
