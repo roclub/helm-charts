@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ printf "%s-influxdb-restore-scripts" (include "controlplane.fullname" . | trunc 38 | trimSuffix "-") }}
+  labels:
+    {{- include "controlplane.labels" . | nindent 4 }}
+data:
+  influxdb-restore-download.sh: |-
+{{ .Files.Get "files/influxdb-restore-download.sh" | indent 4 }}
+  influxdb-restore.sh: |-
+{{ .Files.Get "files/influxdb-restore.sh" | indent 4 }}

@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "controlplane.fullname" . }}-influxdb-backup-scripts
+  labels:
+    {{- include "controlplane.labels" . | nindent 4 }}
+data:
+  influxdb-backup.sh: |-
+{{ .Files.Get "files/influxdb-backup.sh" | indent 4 }}
+  backup-upload.sh: |-
+{{ .Files.Get "files/backup-upload.sh" | indent 4 }}
