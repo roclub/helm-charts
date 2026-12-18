@@ -1,0 +1,47 @@
+{{- if .Values.controlplanePostgres.enabled }}
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: {{ include "controlplane.fullname" . }}-selfsigned-issuer
+  {{- with .Values.controlplanePostgres.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  labels:
+    {{- include "controlplane.labels" . | nindent 4 }}
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ include "controlplane.fullname" . }}-postgres-cert
+  {{- with .Values.controlplanePostgres.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  labels:
+    {{- include "controlplane.labels" . | nindent 4 }}
+spec:
+  secretName: {{ include "controlplane.fullname" . }}-postgres-cert
+  secretTemplate:
+    labels:
+      cnpg.io/reload: "true"
+      {{- include "controlplane.labels" . | nindent 6 }}
+  usages:
+    - server auth
+  dnsNames:
+    - {{ include "controlplane.fullname" . }}-postgres-cluster-rw
+    - {{ include "controlplane.fullname" . }}-postgres-cluster-rw.{{ .Release.Namespace }}
+    - {{ include "controlplane.fullname" . }}-postgres-cluster-rw.{{ .Release.Namespace }}.svc
+    - {{ include "controlplane.fullname" . }}-postgres-cluster-r
+    - {{ include "controlplane.fullname" . }}-postgres-cluster-r.{{ .Release.Namespace }}
+    - {{ include "controlplane.fullname" . }}-postgres-cluster-r.{{ .Release.Namespace }}.svc
+    - {{ include "controlplane.fullname" . }}-postgres-cluster-ro
+    - {{ include "controlplane.fullname" . }}-postgres-cluster-ro.{{ .Release.Namespace }}
+    - {{ include "controlplane.fullname" . }}-postgres-cluster-ro.{{ .Release.Namespace }}.svc
+  issuerRef:
+    name: {{ include "controlplane.fullname" . }}-selfsigned-issuer
+    kind: Issuer
+    group: cert-manager.io
+{{- end }}
