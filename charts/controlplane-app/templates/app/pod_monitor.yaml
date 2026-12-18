@@ -1,0 +1,27 @@
+{{- $podMonitors := default dict .Values.podMonitors }}
+{{- if $podMonitors.enabled }}
+{{- $monitorNameHash := printf "%s/%s" .Release.Namespace (include "controlplane-app.fullname" .) | sha256sum | trunc 12 }}
+{{- $monitorName := printf "%s-%s" (include "controlplane-app.fullname" . | trunc 50 | trimSuffix "-") $monitorNameHash }}
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: {{ $monitorName }}
+  namespace: {{ $podMonitors.namespace | quote }}
+  labels:
+    {{- toYaml $podMonitors.additionalLabels | nindent 4 }}
+spec:
+  namespaceSelector:
+    matchNames:
+      - {{ .Release.Namespace | quote }}
+  selector:
+    matchLabels:
+      {{- include "controlplane-app.selectorLabels" . | nindent 6 }}
+  podMetricsEndpoints:
+    - port: http
+      path: /debug/metrics
+      interval: {{ $podMonitors.interval | quote }}
+      {{- with $podMonitors.relabelings }}
+      relabelings:
+      {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}
