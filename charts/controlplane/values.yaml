@@ -355,8 +355,8 @@ podMonitors:
     prometheus.io/instance: primary
 
 influxdbBackup:
-  # Set true to enable the schedule. Manual Jobs can still run.
-  scheduleEnabled: false
+  # Set false to suspend the schedule. Manual Jobs can still run.
+  scheduleEnabled: true
   # Leave blank to use controlplane-<stage>-influxdb-backups.
   bucket: ""
   region: "eu-central-1"
@@ -389,8 +389,8 @@ influxdbBackup:
         ephemeral-storage: 3Gi
 
 influxdbBackupChecker:
-  # Set true to enable the schedule. Manual Jobs can still run.
-  scheduleEnabled: false
+  # Set false to suspend the schedule. Manual Jobs can still run.
+  scheduleEnabled: true
   # Leave blank to use controlplane-<stage>-influxdb-backups.
   bucket: ""
   region: "eu-central-1"
@@ -407,7 +407,7 @@ influxdbBackupChecker:
   resources:
     requests:
       cpu: 50m
-      memory: 64Mi
+      memory: 128Mi
       ephemeral-storage: 32Mi
     limits:
       cpu: 500m
