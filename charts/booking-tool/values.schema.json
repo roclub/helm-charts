@@ -1,0 +1,370 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "replicaCount": {
+      "description": "At most one application replica per database. A dedicated, empty CNPG database can coexist with EC2/RDS.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "serviceAccount": {
+      "type": "object",
+      "required": ["create", "name", "annotations"],
+      "additionalProperties": false,
+      "properties": {
+        "create": { "type": "boolean" },
+        "name": {
+          "type": "string",
+          "maxLength": 253,
+          "pattern": "^$|^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
+        },
+        "annotations": {
+          "type": "object",
+          "additionalProperties": { "type": "string" },
+          "properties": {
+            "eks.amazonaws.com/role-arn": {
+              "type": "string",
+              "pattern": "^arn:aws(-us-gov|-cn)?:iam::[0-9]{12}:role/[A-Za-z0-9+=,.@_/-]+$"
+            }
+          }
+        }
+      },
+      "if": {
+        "properties": { "create": { "const": false } }
+      },
+      "then": {
+        "properties": {
+          "name": { "minLength": 1 },
+          "annotations": { "maxProperties": 0 }
+        }
+      }
+    },
+    "image": {
+      "type": "object",
+      "properties": {
+        "repository": { "type": "string", "minLength": 1 },
+        "tag": { "type": "string" },
+        "pullPolicy": {
+          "type": "string",
+          "enum": ["Always", "IfNotPresent", "Never"]
+        }
+      }
+    },
+    "service": {
+      "type": "object",
+      "properties": {
+        "httpPort": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        }
+      }
+    },
+    "domainNames": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "networkPolicy": {
+      "type": "object",
+      "properties": {
+        "annotations": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "allowedNamespace": { "type": "string", "minLength": 1 },
+        "allowedPodSelector": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        }
+      }
+    },
+    "gatewayApi": {
+      "type": "object",
+      "required": ["enabled", "gatewayName", "gatewayNamespace", "annotations"],
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "gatewayName": { "type": "string" },
+        "gatewayNamespace": { "type": "string" },
+        "annotations": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        }
+      }
+    },
+    "cloudfront": {
+      "type": "object",
+      "required": ["enabled"],
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "hostedZoneId": { "type": "string" },
+        "originPrefixListId": { "type": "string" }
+      }
+    },
+    "config": {
+      "type": "object",
+      "properties": {
+        "server": false,
+        "existingSecret": false,
+        "database": false,
+        "control_plane_app": {
+          "$ref": "#/definitions/serviceAccountClient"
+        },
+        "controlplane_authz": {
+          "$ref": "#/definitions/serviceAccountClient"
+        },
+        "email": {
+          "type": "object",
+          "properties": {
+            "sender": { "type": "string" },
+            "smtp_host": { "type": "string" },
+            "smtp_user": { "type": "string" },
+            "smtp_password": { "type": "string" },
+            "secretRefs": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["username", "password"],
+              "properties": {
+                "username": { "type": "string", "minLength": 1 },
+                "password": { "type": "string", "minLength": 1 }
+              }
+            }
+          },
+          "dependencies": {
+            "secretRefs": {
+              "required": ["sender", "smtp_host"],
+              "properties": {
+                "sender": { "minLength": 1 },
+                "smtp_host": { "pattern": "^email-smtp\\.[a-z0-9-]+\\.amazonaws\\.com$" },
+                "smtp_user": { "maxLength": 0 },
+                "smtp_password": { "maxLength": 0 }
+              }
+            }
+          },
+          "if": {
+            "required": ["smtp_host", "sender"],
+            "not": { "required": ["secretRefs"] },
+            "properties": {
+              "smtp_host": { "pattern": "^email-smtp\\.[a-z0-9-]+\\.amazonaws\\.com$" },
+              "sender": { "minLength": 1 }
+            }
+          },
+          "then": {
+            "required": ["sender", "smtp_user", "smtp_password"],
+            "properties": {
+              "sender": { "minLength": 1 },
+              "smtp_user": { "minLength": 1 },
+              "smtp_password": { "minLength": 1 }
+            }
+          }
+        },
+        "sms": {
+          "type": "object",
+          "properties": {
+            "region": { "type": "string" },
+            "origins": {
+              "type": "object",
+              "additionalProperties": { "type": "string" }
+            },
+            "default_origin": { "type": "string" }
+          },
+          "if": {
+            "required": ["region"],
+            "properties": { "region": { "minLength": 1 } }
+          },
+          "then": {
+            "properties": {
+              "origins": {
+                "additionalProperties": { "minLength": 1 }
+              }
+            },
+            "anyOf": [
+              {
+                "required": ["origins"],
+                "properties": { "origins": { "minProperties": 1 } }
+              },
+              {
+                "required": ["default_origin"],
+                "properties": { "default_origin": { "minLength": 1 } }
+              }
+            ]
+          }
+        },
+        "deployment": {
+          "type": "object",
+          "properties": {
+            "environment": { "type": "string" }
+          }
+        },
+        "features": {
+          "type": "object",
+          "properties": {
+            "operator_schedule_editing": { "type": "boolean" }
+          }
+        }
+      },
+      "description": "Inline ConfigMap configuration; server.port comes from service.httpPort and database comes from postgres. The existingSecret option is not supported."
+    },
+    "migration": {
+      "type": "object",
+      "properties": {
+        "annotations": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "backoffLimit": { "type": "integer", "minimum": 0 },
+        "activeDeadlineSeconds": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "postgres": {
+      "type": "object",
+      "properties": {
+        "connection": {
+          "type": "object",
+          "properties": {
+            "port": { "const": 5432 },
+            "database": { "$ref": "#/definitions/postgresIdentifier" },
+            "sslMode": { "const": "require" }
+          }
+        },
+        "users": {
+          "type": "object",
+          "properties": {
+            "superuser": {
+              "type": "object",
+              "properties": {
+                "name": { "const": "postgres" },
+                "password": { "type": "string" }
+              }
+            },
+            "runtime": { "$ref": "#/definitions/applicationRole" },
+            "migration": { "$ref": "#/definitions/applicationRole" }
+          }
+        },
+        "cluster": {
+          "type": "object",
+          "properties": {
+            "instances": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "backup": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "objectStore": {
+              "type": "object",
+              "properties": {
+                "destinationPath": { "type": "string", "pattern": "^s3://[^/]+.*$" },
+                "credentials": {
+                  "type": "object",
+                  "properties": {
+                    "accessKeyId": { "type": "string" },
+                    "secretAccessKey": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "recovery": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "destinationPath": { "type": "string" },
+            "serverName": { "type": "string" },
+            "recoveryTarget": { "type": "object" },
+            "credentials": {
+              "type": "object",
+              "properties": {
+                "existingSecret": { "type": "string" },
+                "accessKeyIdKey": { "type": "string", "minLength": 1 },
+                "secretAccessKeyKey": { "type": "string", "minLength": 1 }
+              }
+            }
+          },
+          "if": { "properties": { "enabled": { "const": true } } },
+          "then": {
+            "properties": {
+              "destinationPath": { "pattern": "^s3://[^/]+.*$" },
+              "credentials": {
+                "properties": { "existingSecret": { "minLength": 1 } }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "if": {
+    "required": ["gatewayApi"],
+    "properties": {
+      "gatewayApi": {
+        "required": ["enabled"],
+        "properties": { "enabled": { "const": true } }
+      }
+    }
+  },
+  "then": {
+    "required": ["domainNames"],
+    "properties": { "domainNames": { "minItems": 1 } }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "cloudfront": { "properties": { "enabled": { "const": true } } } } },
+      "then": {
+        "properties": {
+          "cloudfront": {
+            "required": ["hostedZoneId", "originPrefixListId"],
+            "properties": {
+              "hostedZoneId": { "pattern": "^Z[A-Z0-9]+$" },
+              "originPrefixListId": { "pattern": "^pl-[0-9a-f]+$" }
+            }
+          },
+          "gatewayApi": { "properties": { "enabled": { "const": true }, "gatewayName": { "maxLength": 0 }, "gatewayNamespace": { "maxLength": 0 } } },
+          "domainNames": {
+            "minItems": 1, "maxItems": 1,
+            "items": { "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$" }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "gatewayApi": {
+            "if": { "properties": { "enabled": { "const": true } } },
+            "then": { "properties": { "gatewayName": { "minLength": 1 }, "gatewayNamespace": { "minLength": 1 } } }
+          }
+        }
+      }
+    }
+  ],
+  "definitions": {
+    "postgresIdentifier": {
+      "type": "string",
+      "maxLength": 63,
+      "pattern": "^[a-z_][a-z0-9_]*$"
+    },
+    "applicationRole": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "allOf": [
+            { "$ref": "#/definitions/postgresIdentifier" },
+            { "not": { "const": "postgres" } }
+          ]
+        },
+        "password": { "type": "string" }
+      }
+    },
+    "serviceAccountClient": {
+      "type": "object",
+      "properties": {
+        "service_account_key": { "type": "string" },
+        "service_account_client_id": false,
+        "service_account_client_secret": false
+      }
+    }
+  }
+}

@@ -1,0 +1,84 @@
+{{- if .Values.cloudfront.enabled }}
+{{- $name := include "booking-tool.fullname" . }}
+{{- $host := first .Values.domainNames }}
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata:
+  name: {{ $name }}-proxy-config
+  namespace: envoy-gateway-system
+spec:
+  provider:
+    type: Kubernetes
+    kubernetes:
+      envoyService:
+        externalTrafficPolicy: Cluster
+        annotations:
+          service.beta.kubernetes.io/aws-load-balancer-additional-resource-tags: kubernetes.io/service-name={{ $name }}
+          service.beta.kubernetes.io/aws-load-balancer-target-group-attributes: preserve_client_ip.enabled=false
+          service.beta.kubernetes.io/aws-load-balancer-type: external
+          service.beta.kubernetes.io/aws-load-balancer-nlb-target-type: instance
+          service.beta.kubernetes.io/aws-load-balancer-scheme: internet-facing
+          service.beta.kubernetes.io/aws-load-balancer-name: {{ $name }}
+          service.beta.kubernetes.io/aws-load-balancer-ip-address-type: ipv4
+          service.beta.kubernetes.io/aws-load-balancer-security-group-prefix-lists: {{ .Values.cloudfront.originPrefixListId | quote }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: {{ $name }}
+spec:
+  controllerName: gateway.envoyproxy.io/gatewayclass-controller
+  parametersRef:
+    group: gateway.envoyproxy.io
+    kind: EnvoyProxy
+    namespace: envoy-gateway-system
+    name: {{ $name }}-proxy-config
+---
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: {{ $name }}-letsencrypt
+spec:
+  acme:
+    server: https://acme-v02.api.letsencrypt.org/directory
+    email: platformengineering@roclub.com
+    privateKeySecretRef:
+      name: {{ $name }}-letsencrypt
+    solvers:
+      - dns01:
+          route53:
+            region: eu-central-1
+            hostedZoneID: {{ .Values.cloudfront.hostedZoneId | quote }}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ $name }}-origin
+spec:
+  secretName: {{ $name }}-origin-tls
+  issuerRef:
+    kind: ClusterIssuer
+    name: {{ $name }}-letsencrypt
+  dnsNames:
+    - {{ $host | quote }}
+    - {{ printf "origin-%s" $host | quote }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: {{ $name }}
+spec:
+  gatewayClassName: {{ $name }}
+  listeners:
+    - name: https
+      port: 443
+      protocol: HTTPS
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - kind: Secret
+            name: {{ $name }}-origin-tls
+      allowedRoutes:
+        namespaces:
+          from: Same
+{{- end }}
