@@ -1,0 +1,29 @@
+{{- if .Values.controlplanePostgres.enabled }}
+{{- if .Values.controlplanePostgres.backup.enabled }}
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: {{ include "controlplane.fullname" . }}-aws-s3-postgres-backup
+  {{- with .Values.controlplanePostgres.backup.objectStore.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  labels:
+    {{- include "controlplane.labels" . | nindent 4 }}
+spec:
+  retentionPolicy: {{ .Values.controlplanePostgres.backup.retentionPolicy | quote }}
+  configuration:
+    destinationPath: {{ required "controlplanePostgres.backup.objectStore.destinationPath is required when controlplanePostgres.backup.enabled is true" .Values.controlplanePostgres.backup.objectStore.destinationPath | quote }}
+    s3Credentials:
+      accessKeyId:
+        name: {{ include "controlplane.fullname" . }}-postgres-backup-creds
+        key: ACCESS_KEY_ID
+      secretAccessKey:
+        name: {{ include "controlplane.fullname" . }}-postgres-backup-creds
+        key: ACCESS_SECRET_KEY
+    wal:
+      compression: gzip
+    data:
+      compression: gzip
+{{- end }}
+{{- end }}

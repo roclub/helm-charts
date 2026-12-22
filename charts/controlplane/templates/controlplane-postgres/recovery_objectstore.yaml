@@ -1,0 +1,28 @@
+{{- if .Values.controlplanePostgres.enabled }}
+{{- if .Values.controlplanePostgres.recovery.enabled }}
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: {{ include "controlplane.fullname" . }}-postgres-recovery-source
+  {{- with .Values.controlplanePostgres.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  labels:
+    {{- include "controlplane.labels" . | nindent 4 }}
+spec:
+  configuration:
+    destinationPath: {{ required "controlplanePostgres.recovery.destinationPath is required when controlplanePostgres.recovery.enabled is true" .Values.controlplanePostgres.recovery.destinationPath | quote }}
+    s3Credentials:
+      accessKeyId:
+        name: {{ .Values.controlplanePostgres.recovery.credentials.existingSecret | quote }}
+        key: {{ .Values.controlplanePostgres.recovery.credentials.accessKeyIdKey | quote }}
+      secretAccessKey:
+        name: {{ .Values.controlplanePostgres.recovery.credentials.existingSecret | quote }}
+        key: {{ .Values.controlplanePostgres.recovery.credentials.secretAccessKeyKey | quote }}
+    wal:
+      compression: gzip
+    data:
+      compression: gzip
+{{- end }}
+{{- end }}
