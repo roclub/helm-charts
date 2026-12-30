@@ -640,7 +640,6 @@ controlplanePostgres:
   annotations:
     argocd.argoproj.io/sync-wave: "-10"
   connection:
-    port: 5432
     database: "controlplane"
     sslMode: "require"
   users:

@@ -4,7 +4,7 @@
 {{- end }}
 {{- $user := .Values.controlplanePostgres.users.runtime }}
 {{- $conn := .Values.controlplanePostgres.connection }}
-{{- $dbURL := printf "postgres://%s:%s@%s-postgres-cluster-rw:%v/%s?sslmode=%s" ($user.name | urlquery | replace "+" "%20") ($user.password | urlquery | replace "+" "%20") $influxName $conn.port ($conn.database | urlquery | replace "+" "%20") $conn.sslMode }}
+{{- $dbURL := printf "postgres://%s:%s@%s-postgres-cluster-rw:5432/%s?sslmode=%s" ($user.name | urlquery | replace "+" "%20") ($user.password | urlquery | replace "+" "%20") $influxName ($conn.database | urlquery | replace "+" "%20") $conn.sslMode }}
 apiVersion: v1
 kind: Secret
 metadata:
