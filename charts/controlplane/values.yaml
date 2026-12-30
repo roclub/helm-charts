@@ -666,7 +666,7 @@ controlplanePostgres:
     # Argo CD Sync hook: runs after the cluster (-5) and before the rest of the release (wave 0).
     annotations:
       argocd.argoproj.io/hook: Sync
-      argocd.argoproj.io/sync-wave: "0"
+      argocd.argoproj.io/sync-wave: "-1"
       argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
     backoffLimit: 5
     activeDeadlineSeconds: 3600
@@ -678,7 +678,7 @@ controlplanePostgres:
         cpu: "200m"
         memory: "256Mi"
   cluster:
-    # Sync wave -5 runs after secrets (-10) and before the migration hook (0).
+    # Sync wave -5 runs after secrets (-10) and before the migration hook (-1).
     annotations:
       argocd.argoproj.io/sync-wave: "-5"
     # 2 = primary plus one streaming replica, which serves the -ro service.
