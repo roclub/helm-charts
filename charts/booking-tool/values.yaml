@@ -63,6 +63,8 @@ gatewayApi:
 
 cloudfront:
   enabled: false
+  # WAF counts requests above this threshold per IP over five minutes; it does not block them.
+  rateLimit: 1000
   hostedZoneId: ""
   originPrefixListId: ""
 

@@ -26,7 +26,7 @@ spec:
       statement:
         rateBasedStatement:
           aggregateKeyType: IP
-          limit: 1000
+          limit: {{ .Values.cloudfront.rateLimit | int64 }}
           evaluationWindowSec: 300
       visibilityConfig:
         sampledRequestsEnabled: false

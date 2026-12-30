@@ -96,10 +96,11 @@
     },
     "cloudfront": {
       "type": "object",
-      "required": ["enabled"],
+      "required": ["enabled", "rateLimit"],
       "additionalProperties": false,
       "properties": {
         "enabled": { "type": "boolean" },
+        "rateLimit": { "type": "integer", "minimum": 10, "maximum": 2000000000 },
         "hostedZoneId": { "type": "string" },
         "originPrefixListId": { "type": "string" }
       }
