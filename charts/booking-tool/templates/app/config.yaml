@@ -1,0 +1,40 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "booking-tool.fullname" . }}-deployment-config
+  {{- with .Values.config.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  labels:
+    {{- include "booking-tool.labels" . | nindent 4 }}
+data:
+  config.yaml: |
+    server:
+      port: {{ .Values.service.httpPort }}
+    database:
+      dsn: {{ include "booking-tool.postgresURL" (dict "root" . "user" .Values.postgres.users.runtime) | quote }}
+    {{- if .Values.config.email.secretRefs }}
+    {{- omit .Values.config "annotations" "email" | toYaml | nindent 4 }}
+    {{- /* The init container appends two JSON-quoted fields to this final mapping. */}}
+    email:
+      {{- omit .Values.config.email "secretRefs" "smtp_user" "smtp_password" | toYaml | nindent 6 }}
+    {{- else }}
+    {{- omit .Values.config "annotations" | toYaml | nindent 4 }}
+    {{- end }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "booking-tool.fullname" . }}-migration-config
+  {{- with .Values.config.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  labels:
+    {{- include "booking-tool.labels" . | nindent 4 }}
+    app.kubernetes.io/component: migration
+data:
+  migrate.yaml: |
+    database:
+      dsn: {{ include "booking-tool.postgresURL" (dict "root" . "user" .Values.postgres.users.migration) | quote }}
