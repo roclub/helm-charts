@@ -641,7 +641,6 @@ controlplanePostgres:
     argocd.argoproj.io/sync-wave: "-10"
   connection:
     database: "controlplane"
-    sslMode: "require"
   users:
     superuser:
       name: "postgres"
