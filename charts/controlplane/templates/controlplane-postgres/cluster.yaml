@@ -1,4 +1,9 @@
 {{- if .Values.controlplanePostgres.enabled }}
+{{- $fullname := include "controlplane.fullname" . }}
+{{- /* CNPG caps Cluster names at 50 chars; the "-postgres-cluster" suffix takes 17 of them. */}}
+{{- if gt (len $fullname) 33 }}
+{{- fail (printf "controlplane.fullname %q is %d chars; with the -postgres-cluster suffix the CNPG Cluster name exceeds the 50-char limit. Use a shorter release name or fullnameOverride (max 33 chars)." $fullname (len $fullname)) }}
+{{- end }}
 apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
 metadata:
