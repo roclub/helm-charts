@@ -79,6 +79,19 @@ spec:
         bypassrls: false
         passwordSecret:
           name: {{ include "controlplane.fullname" . }}-pg-runtime
+      - name: {{ .Values.controlplanePostgres.users.readonly.name }}
+        ensure: present
+        comment: Read-only user for analytics (Superset)
+        login: true
+        superuser: false
+        createdb: false
+        createrole: false
+        replication: false
+        bypassrls: false
+        inRoles:
+          - pg_read_all_data
+        passwordSecret:
+          name: {{ include "controlplane.fullname" . }}-pg-readonly
 
   storage:
     storageClass: {{ .Values.controlplanePostgres.cluster.storage.className }}

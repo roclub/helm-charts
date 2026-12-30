@@ -1,16 +1,10 @@
 {{- $influxName := include "controlplane.fullname" . -}}
-{{- $dbURL := "" }}
-{{- if .Values.controlplanePostgres.enabled }}
+{{- if not .Values.controlplanePostgres.enabled }}
+{{- fail "controlplanePostgres.enabled must be true. session-control requires session_usage_store.postgres_url and panics without it." }}
+{{- end }}
 {{- $user := .Values.controlplanePostgres.users.runtime }}
 {{- $conn := .Values.controlplanePostgres.connection }}
-{{- $dbURL = printf "postgres://%s:%s@%s-postgres-cluster-rw:%v/%s?sslmode=%s" ($user.name | urlquery | replace "+" "%20") ($user.password | urlquery | replace "+" "%20") $influxName $conn.port $conn.database $conn.sslMode }}
-{{- else if .Values.remoteControl.config.session_usage_store.host }}
-{{- $store := .Values.remoteControl.config.session_usage_store }}
-{{- $dbURL = printf "postgres://%s:%s@%s:%v/%s?sslmode=%s" ($store.user | urlquery | replace "+" "%20") ($store.password | urlquery | replace "+" "%20") $store.host $store.port $store.dbname $store.sslmode }}
-{{- if $store.search_path }}
-{{- $dbURL = printf "%s&search_path=%s" $dbURL ($store.search_path | urlquery) }}
-{{- end }}
-{{- end }}
+{{- $dbURL := printf "postgres://%s:%s@%s-postgres-cluster-rw:%v/%s?sslmode=%s" ($user.name | urlquery | replace "+" "%20") ($user.password | urlquery | replace "+" "%20") $influxName $conn.port $conn.database $conn.sslMode }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -60,13 +54,8 @@ data:
     sslrootcert = {{ .Values.remoteControl.config.session_status_repository.sslrootcert | toJson }}
     search_path = "{{ .Values.remoteControl.config.session_status_repository.search_path }}"
 
-    [session_control.database]
-    url = "{{ $dbURL }}"
-
     [session_control.session_usage_store]
-    interval_store = "{{ .Values.remoteControl.config.session_usage_store.intervalStore }}"
-    solvimon_enabled = {{ .Values.remoteControl.config.session_usage_store.solvimonEnabled }}
-    solvimon_ingest_from = "{{ .Values.remoteControl.config.session_usage_store.solvimonIngestFrom }}"
+    postgres_url = "{{ $dbURL }}"
 
     [session_control.authz_service]
     address = "http://{{ include "controlplane.authZServiceName" . }}:{{ .Values.authZ.service.port }}"
