@@ -6,12 +6,13 @@
 {{- $conn := .Values.controlplanePostgres.connection }}
 {{- $dbURL := printf "postgres://%s:%s@%s-postgres-cluster-rw:%v/%s?sslmode=%s" ($user.name | urlquery | replace "+" "%20") ($user.password | urlquery | replace "+" "%20") $influxName $conn.port $conn.database $conn.sslMode }}
 apiVersion: v1
-kind: ConfigMap
+kind: Secret
 metadata:
   name: "{{ include "controlplane.remoteControlName" . }}-config"
   labels:
     {{- include "controlplane.selectorLabelsRemoteControl" . | nindent 4 }}
-data:
+type: Opaque
+stringData:
   config.toml: |-
     [session_control]
     env = "{{ .Values.remoteControl.config.env }}"

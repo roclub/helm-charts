@@ -1,5 +1,6 @@
 {{- if .Values.controlplanePostgres.enabled }}
 {{- if .Values.controlplanePostgres.backup.enabled }}
+{{- $credsSecret := .Values.controlplanePostgres.backup.objectStore.credentials.existingSecret | default (printf "%s-postgres-backup-creds" (include "controlplane.fullname" .)) }}
 apiVersion: barmancloud.cnpg.io/v1
 kind: ObjectStore
 metadata:
@@ -16,10 +17,10 @@ spec:
     destinationPath: {{ required "controlplanePostgres.backup.objectStore.destinationPath is required when controlplanePostgres.backup.enabled is true" .Values.controlplanePostgres.backup.objectStore.destinationPath | quote }}
     s3Credentials:
       accessKeyId:
-        name: {{ include "controlplane.fullname" . }}-postgres-backup-creds
+        name: {{ $credsSecret }}
         key: ACCESS_KEY_ID
       secretAccessKey:
-        name: {{ include "controlplane.fullname" . }}-postgres-backup-creds
+        name: {{ $credsSecret }}
         key: ACCESS_SECRET_KEY
     wal:
       compression: gzip

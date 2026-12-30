@@ -85,8 +85,8 @@ spec:
                 key: admin-token
       volumes:
         - name: config-volume
-          configMap:
-            name: "{{ include "controlplane.remoteControlName" . }}-config"
+          secret:
+            secretName: "{{ include "controlplane.remoteControlName" . }}-config"
         - name: controlplane-redis-client-tls
           secret:
             secretName: {{ .Values.redisClientTLS.existingSecret | quote }}
