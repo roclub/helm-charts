@@ -715,7 +715,9 @@ controlplanePostgres:
       destinationPath: ""
       # Values must be base64 encoded. The Secret template does not encode them.
       credentials:
-        # existingSecret skips the chart Secret and reads ACCESS_KEY_ID and ACCESS_SECRET_KEY from it.
+        # existingSecret skips the chart Secret and reads accessKeyIdKey and secretAccessKeyKey from it.
         existingSecret: ""
+        accessKeyIdKey: "ACCESS_KEY_ID"
+        secretAccessKeyKey: "ACCESS_SECRET_KEY"
         accessKeyId: ""
         secretAccessKey: ""

@@ -18,10 +18,10 @@ spec:
     s3Credentials:
       accessKeyId:
         name: {{ $credsSecret }}
-        key: ACCESS_KEY_ID
+        key: {{ .Values.controlplanePostgres.backup.objectStore.credentials.accessKeyIdKey | quote }}
       secretAccessKey:
         name: {{ $credsSecret }}
-        key: ACCESS_SECRET_KEY
+        key: {{ .Values.controlplanePostgres.backup.objectStore.credentials.secretAccessKeyKey | quote }}
     wal:
       compression: gzip
     data:
