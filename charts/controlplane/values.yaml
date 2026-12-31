@@ -643,7 +643,8 @@ controlplanePostgres:
   # Each role takes either a plaintext password (the chart renders its Secret) or existingSecret
   # (a pre-created Secret with username and password keys, labelled cnpg.io/reload: "true").
   # Passwords must be URL-safe (letters, digits, "-", ".", "_", "~"): the runtime and migration
-  # URLs are assembled from them at pod start.
+  # URLs are assembled from them at pod start. After rotating a password, let CNPG apply it, then
+  # restart the remote-control Deployment (kubectl rollout restart) so pods rebuild the URLs.
   users:
     superuser:
       name: "postgres"

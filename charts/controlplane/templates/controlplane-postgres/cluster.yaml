@@ -39,14 +39,18 @@ spec:
       # Managed roles are reconciled only after bootstrap, so create the runtime
       # role here and let managed.roles configure its login and password later.
       # Default privileges cover the tables the migration role creates in public.
+      {{- /* identifiers are double-quoted in SQL, so embedded quotes are doubled */}}
+      {{- $db := .Values.controlplanePostgres.connection.database | replace "\"" "\"\"" }}
+      {{- $runtime := .Values.controlplanePostgres.users.runtime.name | replace "\"" "\"\"" }}
+      {{- $migration := .Values.controlplanePostgres.users.migration.name | replace "\"" "\"\"" }}
       postInitApplicationSQL:
-        - {{ printf "CREATE ROLE \"%s\" NOLOGIN" .Values.controlplanePostgres.users.runtime.name | quote }}
-        - {{ printf "GRANT CONNECT ON DATABASE \"%s\" TO \"%s\"" .Values.controlplanePostgres.connection.database .Values.controlplanePostgres.users.runtime.name | quote }}
-        - {{ printf "GRANT USAGE ON SCHEMA public TO \"%s\"" .Values.controlplanePostgres.users.runtime.name | quote }}
-        - {{ printf "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO \"%s\"" .Values.controlplanePostgres.users.runtime.name | quote }}
-        - {{ printf "GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO \"%s\"" .Values.controlplanePostgres.users.runtime.name | quote }}
-        - {{ printf "ALTER DEFAULT PRIVILEGES FOR ROLE \"%s\" IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO \"%s\"" .Values.controlplanePostgres.users.migration.name .Values.controlplanePostgres.users.runtime.name | quote }}
-        - {{ printf "ALTER DEFAULT PRIVILEGES FOR ROLE \"%s\" IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO \"%s\"" .Values.controlplanePostgres.users.migration.name .Values.controlplanePostgres.users.runtime.name | quote }}
+        - {{ printf "CREATE ROLE \"%s\" NOLOGIN" $runtime | quote }}
+        - {{ printf "GRANT CONNECT ON DATABASE \"%s\" TO \"%s\"" $db $runtime | quote }}
+        - {{ printf "GRANT USAGE ON SCHEMA public TO \"%s\"" $runtime | quote }}
+        - {{ printf "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO \"%s\"" $runtime | quote }}
+        - {{ printf "GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO \"%s\"" $runtime | quote }}
+        - {{ printf "ALTER DEFAULT PRIVILEGES FOR ROLE \"%s\" IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO \"%s\"" $migration $runtime | quote }}
+        - {{ printf "ALTER DEFAULT PRIVILEGES FOR ROLE \"%s\" IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO \"%s\"" $migration $runtime | quote }}
     {{- end }}
 
   {{- if .Values.controlplanePostgres.recovery.enabled }}
