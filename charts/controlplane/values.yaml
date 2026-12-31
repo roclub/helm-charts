@@ -631,30 +631,37 @@ redisClientTLS:
   existingSecret: "controlplane-redis-client-tls"
 
 # CloudNativePG cluster for the controlplane database. Mirrors controlplane-app postgres.
-# Must be enabled: session-control stores session usage in it, and the render fails otherwise.
+# Always rendered: session-control stores session usage in it and panics without postgres_url.
 # Superset (REP-0100) reads it through the -ro service with the readonly user.
 controlplanePostgres:
-  enabled: false
   # annotations are added to secrets, certificate and recovery object store.
   # Sync wave -10 creates them before the cluster.
   annotations:
     argocd.argoproj.io/sync-wave: "-10"
   connection:
     database: "controlplane"
+  # Each role takes either a plaintext password (the chart renders its Secret) or existingSecret
+  # (a pre-created Secret with username and password keys, labelled cnpg.io/reload: "true").
+  # Passwords must be URL-safe (letters, digits, "-", ".", "_", "~"): the runtime and migration
+  # URLs are assembled from them at pod start.
   users:
     superuser:
       name: "postgres"
       password: ""
+      existingSecret: ""
     runtime:
       name: "controlplane_runtime"
       password: ""
+      existingSecret: ""
     migration:
       name: "controlplane_migration"
       password: ""
+      existingSecret: ""
     # readonly reads every table (pg_read_all_data). Used by Superset on the -ro service.
     readonly:
       name: "controlplane_readonly"
       password: ""
+      existingSecret: ""
   # migration configures the schema Job. It runs as the migration role.
   migration:
     image:

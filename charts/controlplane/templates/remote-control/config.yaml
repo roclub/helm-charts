@@ -1,10 +1,4 @@
 {{- $influxName := include "controlplane.fullname" . -}}
-{{- if not .Values.controlplanePostgres.enabled }}
-{{- fail "controlplanePostgres.enabled must be true. session-control requires session_usage_store.postgres_url and panics without it." }}
-{{- end }}
-{{- $user := .Values.controlplanePostgres.users.runtime }}
-{{- $conn := .Values.controlplanePostgres.connection }}
-{{- $dbURL := printf "postgres://%s:%s@%s-postgres-cluster-rw:5432/%s?sslmode=require" ($user.name | urlquery | replace "+" "%20") ($user.password | urlquery | replace "+" "%20") $influxName ($conn.database | urlquery | replace "+" "%20") }}
 apiVersion: v1
 kind: Secret
 metadata:
@@ -56,7 +50,7 @@ stringData:
     search_path = "{{ .Values.remoteControl.config.session_status_repository.search_path }}"
 
     [session_control.session_usage_store]
-    postgres_url = "{{ $dbURL }}"
+    # postgres_url is injected from SESSION_USAGE_POSTGRES_URL (see the remote-control Deployment).
 
     [session_control.authz_service]
     address = "http://{{ include "controlplane.authZServiceName" . }}:{{ .Values.authZ.service.port }}"

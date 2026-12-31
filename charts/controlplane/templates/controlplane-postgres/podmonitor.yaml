@@ -1,4 +1,4 @@
-{{- if and .Values.controlplanePostgres.enabled .Values.podMonitors.enabled }}
+{{- if .Values.podMonitors.enabled }}
 apiVersion: monitoring.coreos.com/v1
 kind: PodMonitor
 metadata:

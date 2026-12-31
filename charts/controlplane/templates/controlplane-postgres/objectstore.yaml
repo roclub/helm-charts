@@ -1,4 +1,3 @@
-{{- if .Values.controlplanePostgres.enabled }}
 {{- if .Values.controlplanePostgres.backup.enabled }}
 {{- $credsSecret := .Values.controlplanePostgres.backup.objectStore.credentials.existingSecret | default (printf "%s-postgres-backup-creds" (include "controlplane.fullname" .)) }}
 apiVersion: barmancloud.cnpg.io/v1
@@ -26,5 +25,4 @@ spec:
       compression: gzip
     data:
       compression: gzip
-{{- end }}
 {{- end }}
