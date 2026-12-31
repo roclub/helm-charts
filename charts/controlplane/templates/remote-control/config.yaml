@@ -1,11 +1,12 @@
 {{- $influxName := include "controlplane.fullname" . -}}
 apiVersion: v1
-kind: ConfigMap
+kind: Secret
 metadata:
   name: "{{ include "controlplane.remoteControlName" . }}-config"
   labels:
     {{- include "controlplane.selectorLabelsRemoteControl" . | nindent 4 }}
-data:
+type: Opaque
+stringData:
   config.toml: |-
     [session_control]
     env = "{{ .Values.remoteControl.config.env }}"
@@ -47,6 +48,9 @@ data:
     sslmode = "{{ .Values.remoteControl.config.session_status_repository.sslmode }}"
     sslrootcert = {{ .Values.remoteControl.config.session_status_repository.sslrootcert | toJson }}
     search_path = "{{ .Values.remoteControl.config.session_status_repository.search_path }}"
+
+    [session_control.session_usage_store]
+    # postgres_url is injected from SESSION_USAGE_POSTGRES_URL (see the remote-control Deployment).
 
     [session_control.authz_service]
     address = "http://{{ include "controlplane.authZServiceName" . }}:{{ .Values.authZ.service.port }}"

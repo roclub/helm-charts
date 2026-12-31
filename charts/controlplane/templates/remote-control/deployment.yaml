@@ -78,6 +78,13 @@ spec:
             readOnly: true
           {{- end }}
           env:
+          - name: SESSION_USAGE_DB_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: {{ .Values.controlplanePostgres.users.runtime.existingSecret | default (printf "%s-pg-runtime" (include "controlplane.fullname" .)) }}
+                key: password
+          - name: SESSION_USAGE_POSTGRES_URL
+            value: "postgres://{{ .Values.controlplanePostgres.users.runtime.name | urlquery | replace "+" "%20" }}:$(SESSION_USAGE_DB_PASSWORD)@{{ include "controlplane.fullname" . }}-postgres-cluster-rw:5432/{{ .Values.controlplanePostgres.connection.database | urlquery | replace "+" "%20" }}?sslmode=require"
           - name: INFLUXDB_TOKEN
             valueFrom:
               secretKeyRef:
@@ -85,8 +92,8 @@ spec:
                 key: admin-token
       volumes:
         - name: config-volume
-          configMap:
-            name: "{{ include "controlplane.remoteControlName" . }}-config"
+          secret:
+            secretName: "{{ include "controlplane.remoteControlName" . }}-config"
         - name: controlplane-redis-client-tls
           secret:
             secretName: {{ .Values.redisClientTLS.existingSecret | quote }}

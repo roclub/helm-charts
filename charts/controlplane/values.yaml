@@ -629,3 +629,103 @@ redis:
 
 redisClientTLS:
   existingSecret: "controlplane-redis-client-tls"
+
+# CloudNativePG cluster for the controlplane database. Mirrors controlplane-app postgres.
+# Always rendered: session-control stores session usage in it and panics without postgres_url.
+# Superset (REP-0100) reads it through the -ro service with the readonly user.
+controlplanePostgres:
+  # annotations are added to secrets, certificate and recovery object store.
+  # Sync wave -10 creates them before the cluster.
+  annotations:
+    argocd.argoproj.io/sync-wave: "-10"
+  connection:
+    database: "controlplane"
+  # Each role takes either a plaintext password (the chart renders its Secret) or existingSecret
+  # (a pre-created Secret with username and password keys, labelled cnpg.io/reload: "true").
+  # Passwords must be URL-safe (letters, digits, "-", ".", "_", "~"): the runtime and migration
+  # URLs are assembled from them at pod start. After rotating a password, let CNPG apply it, then
+  # restart the remote-control Deployment (kubectl rollout restart) so pods rebuild the URLs.
+  users:
+    superuser:
+      name: "postgres"
+      password: ""
+      existingSecret: ""
+    runtime:
+      name: "controlplane_runtime"
+      password: ""
+      existingSecret: ""
+    migration:
+      name: "controlplane_migration"
+      password: ""
+      existingSecret: ""
+    # readonly reads every table (pg_read_all_data). Used by Superset on the -ro service.
+    readonly:
+      name: "controlplane_readonly"
+      password: ""
+      existingSecret: ""
+  # migration configures the schema Job. It runs as the migration role.
+  migration:
+    image:
+      repository: "ghcr.io/roclub/controlplane-session-control"
+      # tag defaults to remoteControl.image.tag, then Chart.AppVersion.
+      tag: ""
+    # Argo CD Sync hook: runs after the cluster (-5) and before the rest of the release (wave 0).
+    annotations:
+      argocd.argoproj.io/hook: Sync
+      argocd.argoproj.io/sync-wave: "-1"
+      argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    backoffLimit: 5
+    activeDeadlineSeconds: 3600
+    resources:
+      requests:
+        cpu: "100m"
+        memory: "128Mi"
+      limits:
+        cpu: "200m"
+        memory: "256Mi"
+  cluster:
+    # Sync wave -5 runs after secrets (-10) and before the migration hook (-1).
+    annotations:
+      argocd.argoproj.io/sync-wave: "-5"
+    # 2 = primary plus one streaming replica, which serves the -ro service.
+    instances: 2
+    imageName: "ghcr.io/cloudnative-pg/postgresql:18.4-system-trixie"
+    storage:
+      className: "aws-gp3-daily-backup"
+      size: "50Gi"
+    resources:
+      requests:
+        cpu: "100m"
+        memory: "256Mi"
+      limits:
+        cpu: "200m"
+        memory: "512Mi"
+  recovery:
+    enabled: false
+    destinationPath: ""
+    serverName: ""
+    recoveryTarget: {}
+    credentials:
+      existingSecret: ""
+      accessKeyIdKey: "ACCESS_KEY_ID"
+      secretAccessKeyKey: "ACCESS_SECRET_KEY"
+  backup:
+    enabled: true
+    scheduledBackup:
+      annotations: {}
+    schedule: "0 0 2 * * *"
+    retentionPolicy: "7d"
+    serverName: ""
+    objectStore:
+      annotations:
+        argocd.argoproj.io/sync-wave: "-10"
+      # Required when backup.enabled is true. Example: s3://<bucket>
+      destinationPath: ""
+      # Values must be base64 encoded. The Secret template does not encode them.
+      credentials:
+        # existingSecret skips the chart Secret and reads accessKeyIdKey and secretAccessKeyKey from it.
+        existingSecret: ""
+        accessKeyIdKey: "ACCESS_KEY_ID"
+        secretAccessKeyKey: "ACCESS_SECRET_KEY"
+        accessKeyId: ""
+        secretAccessKey: ""

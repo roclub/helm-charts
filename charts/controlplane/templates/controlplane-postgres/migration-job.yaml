@@ -1,0 +1,45 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "controlplane.fullname" . }}-postgres-migration
+  labels:
+    {{- include "controlplane.labels" . | nindent 4 }}
+    app.kubernetes.io/component: postgres-migration
+  {{- with .Values.controlplanePostgres.migration.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  backoffLimit: {{ .Values.controlplanePostgres.migration.backoffLimit }}
+  activeDeadlineSeconds: {{ .Values.controlplanePostgres.migration.activeDeadlineSeconds }}
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        {{- include "controlplane.labels" . | nindent 8 }}
+        app.kubernetes.io/component: postgres-migration
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      {{- with .Values.remoteControl.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: postgres-migration
+          image: "{{ .Values.controlplanePostgres.migration.image.repository }}:{{ .Values.controlplanePostgres.migration.image.tag | default .Values.remoteControl.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.remoteControl.image.pullPolicy }}
+          args:
+            - migrate-database
+            - --direction
+            - up
+          env:
+            - name: SESSION_USAGE_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.controlplanePostgres.users.migration.existingSecret | default (printf "%s-pg-migration" (include "controlplane.fullname" .)) }}
+                  key: password
+            - name: SESSION_USAGE_POSTGRES_MIGRATION_URL
+              value: "postgres://{{ .Values.controlplanePostgres.users.migration.name | urlquery | replace "+" "%20" }}:$(SESSION_USAGE_DB_PASSWORD)@{{ include "controlplane.fullname" . }}-postgres-cluster-rw:5432/{{ .Values.controlplanePostgres.connection.database | urlquery | replace "+" "%20" }}?sslmode=require"
+          resources:
+            {{- toYaml .Values.controlplanePostgres.migration.resources | nindent 12 }}
